@@ -20,6 +20,7 @@ like tar and zip. The supported file types are:
 * Cabinet File (.cab)
 * UNIX CPIO Archive (.cpio)
 * Debian Linux Package (.deb) [Read-only mode]
+* Apple Disk Image (.dmg) [Read-only mode]
 * ISO-9660 CD Disc Image (.iso) [Read-only mode]
 * Java Archive (.jar)
 * Java Enterprise archive (.ear)
@@ -75,8 +76,13 @@ Also you need the following libraries:
 
 * glib >= 2.38
 * gtk+ >= 3.22.0
-* libnautilus-extension >= 3.28.0 (optional)
-* libarchive >= 3.0.0 (optional)
+* libhandy >=1.5.0
+* libportal >= 0.5
+* libportal-gtk3 >= 0.5
+* libnautilus-extension-4 >= 43.beta (optional)
+* libarchive >= 3.1.900a (optional)
+
+Alternately, with [Nix package manager](https://nixos.org/nix/), you can just run `nix-shell` in the project directory, and it will drop you into a shell with all the required dependencies.
 
 ## Install
 

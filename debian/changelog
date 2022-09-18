@@ -1,3 +1,65 @@
+file-roller (43.0-1) unstable; urgency=medium
+
+  * New upstream release
+  * Bump Standards-Version to 4.6.1
+  * Release to unstable
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Sun, 18 Sep 2022 07:12:38 -0400
+
+file-roller (43~alpha-1) experimental; urgency=medium
+
+  * New upstream release
+  * debian/control.in: Build-Depend on desktop-file-utils
+  * debian/control.in: Build-Depend on libgtk-4-dev
+  * debian/control.in: Bump minimum meson to 0.59.0
+  * debian/control.in: Bump minimum nautilus to 43~beta.1
+  * debian/control.in: Drop obsolete Build-Depends on libnotify-dev
+  * debian/rules: Opt out of the xdg-desktop-portal filechooser
+  * Refresh patch
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Thu, 18 Aug 2022 17:00:05 -0400
+
+file-roller (3.42.0-1) unstable; urgency=medium
+
+  * New upstream release
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Mon, 21 Mar 2022 08:57:30 -0400
+
+file-roller (3.41.90-1) unstable; urgency=medium
+
+  * New upstream release
+  * Drop dark theme patch: applied in new release
+
+ -- Jeremy Bicha <jeremy.bicha@canonical.com>  Wed, 23 Feb 2022 17:35:23 -0500
+
+file-roller (3.40.0-4) unstable; urgency=medium
+
+  * Add proposed patch to support GNOME 42 dark theme preference
+  * debian/control.in: Build-Depend on libhandy
+
+ -- Jeremy Bicha <jeremy.bicha@canonical.com>  Mon, 14 Feb 2022 14:40:38 -0500
+
+file-roller (3.40.0-3) unstable; urgency=medium
+
+  [ Andreas Henriksson ]
+  * Remove use of libmagic (upstream dropped support) (Closes: #998528)
+
+ -- Jeremy Bicha <jbicha@debian.org>  Sun, 21 Nov 2021 18:28:09 -0500
+
+file-roller (3.40.0-2) unstable; urgency=medium
+
+  * Release to unstable
+
+ -- Jeremy Bicha <jbicha@debian.org>  Thu, 19 Aug 2021 19:07:38 -0400
+
+file-roller (3.40.0-1) experimental; urgency=medium
+
+  * New upstream release
+  * debian/control.in:
+    - updated libarchive requirement
+
+ -- Sebastien Bacher <seb128@ubuntu.com>  Wed, 02 Jun 2021 13:42:28 +0200
+
 file-roller (3.38.1-1) unstable; urgency=medium
 
   * New upstream release including a fix for CVE-2020-36314

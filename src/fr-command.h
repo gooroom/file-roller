@@ -26,7 +26,7 @@
 #include "fr-archive.h"
 #include "fr-process.h"
 
-#define PACKAGES(x) (x)
+#define FR_PACKAGES(x) (x)
 
 #define FR_TYPE_COMMAND            (fr_command_get_type ())
 #define FR_COMMAND(obj)            (G_TYPE_CHECK_INSTANCE_CAST ((obj), FR_TYPE_COMMAND, FrCommand))
@@ -37,13 +37,11 @@
 
 typedef struct _FrCommand        FrCommand;
 typedef struct _FrCommandClass   FrCommandClass;
-typedef struct _FrCommandPrivate FrCommandPrivate;
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (FrCommand, g_object_unref)
 
 struct _FrCommand {
 	FrArchive  __parent;
-	FrCommandPrivate *priv;
 
 	/*<protected, read only>*/
 
@@ -84,6 +82,11 @@ struct _FrCommandClass {
 };
 
 GType    fr_command_get_type         (void);
+
+/**
+ * fr_command_get_last_output:
+ * Returns: (element-type guint8*) (transfer none): List of raw stderr (or stdout, if stderr is not present) lines of the last execution of the command, in their original encoding.
+ */
 GList *  fr_command_get_last_output  (FrCommand *command);
 
 #endif /* FR_COMMAND_H */

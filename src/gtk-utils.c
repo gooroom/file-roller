@@ -23,33 +23,6 @@
 #include <string.h>
 #include "gtk-utils.h"
 
-#define LOAD_BUFFER_SIZE 65536
-#define FILE_ROLLER_RESOURCE_UI_PATH "/org/gnome/FileRoller/ui/"
-
-
-static void
-count_selected (GtkTreeModel *model,
-		GtkTreePath  *path,
-		GtkTreeIter  *iter,
-		gpointer      data)
-{
-	int *n = data;
-	*n = *n + 1;
-}
-
-
-int
-_gtk_tree_selection_count_selected (GtkTreeSelection *selection)
-{
-	int n = 0;
-
-	if (selection == NULL)
-		return 0;
-
-	gtk_tree_selection_selected_foreach (selection, count_selected, &n);
-	return n;
-}
-
 
 GtkWidget *
 _gtk_message_dialog_new (GtkWindow      *parent,
@@ -132,7 +105,7 @@ _gtk_request_dialog_run (GtkWindow      *parent,
 	GtkWidget  *request_box;
 	char       *result;
 
-	builder = _gtk_builder_new_from_resource ("request-dialog.ui");
+	builder = gtk_builder_new_from_resource (FILE_ROLLER_RESOURCE_UI_PATH "request-dialog.ui");
 	request_box = _gtk_builder_get_widget (builder, "request_box");
 
 	dialog = g_object_new (GTK_TYPE_DIALOG,
@@ -296,7 +269,7 @@ _gtk_error_dialog_run (GtkWindow  *parent,
 				      NULL);
 	g_free (message);
 
-	g_signal_connect (G_OBJECT (d), "response",
+	g_signal_connect (GTK_MESSAGE_DIALOG (d), "response",
 			  G_CALLBACK (gtk_widget_destroy),
 			  NULL);
 
@@ -351,98 +324,6 @@ _gtk_entry_get_locale_text (GtkEntry *entry)
 }
 
 
-void
-_gtk_label_set_locale_text (GtkLabel   *label,
-			    const char *text)
-{
-	char *utf8_text;
-
-	utf8_text = g_locale_to_utf8 (text, -1, NULL, NULL, NULL);
-	if (utf8_text != NULL) {
-		gtk_label_set_text (label, utf8_text);
-		g_free (utf8_text);
-	}
-	else
-		gtk_label_set_text (label, "");
-}
-
-
-char *
-_gtk_label_get_locale_text (GtkLabel *label)
-{
-	const char *utf8_text;
-	char       *text;
-
-	utf8_text = gtk_label_get_text (label);
-	if (utf8_text == NULL)
-		return NULL;
-
-	text = g_locale_from_utf8 (utf8_text, -1, NULL, NULL, NULL);
-
-	return text;
-}
-
-
-void
-_gtk_entry_set_filename_text (GtkEntry   *entry,
-			      const char *text)
-{
-	char *utf8_text;
-
-	utf8_text = g_filename_to_utf8 (text, -1, NULL, NULL, NULL);
-	if (utf8_text != NULL) {
-		gtk_entry_set_text (entry, utf8_text);
-		g_free (utf8_text);
-	}
-	else
-		gtk_entry_set_text (entry, "");
-}
-
-
-char *
-_gtk_entry_get_filename_text (GtkEntry   *entry)
-{
-	const char *utf8_text;
-	char       *text;
-
-	utf8_text = gtk_entry_get_text (entry);
-	if (utf8_text == NULL)
-		return NULL;
-
-	text = g_filename_from_utf8 (utf8_text, -1, NULL, NULL, NULL);
-
-	return text;
-}
-
-
-void
-_gtk_label_set_filename_text (GtkLabel   *label,
-			      const char *text)
-{
-	char *utf8_text;
-
-	utf8_text = g_filename_display_name (text);
-	gtk_label_set_text (label, utf8_text);
-	g_free (utf8_text);
-}
-
-
-char *
-_gtk_label_get_filename_text (GtkLabel   *label)
-{
-	const char *utf8_text;
-	char       *text;
-
-	utf8_text = gtk_label_get_text (label);
-	if (utf8_text == NULL)
-		return NULL;
-
-	text = g_filename_from_utf8 (utf8_text, -1, NULL, NULL, NULL);
-
-	return text;
-}
-
-
 GdkPixbuf *
 _g_icon_get_pixbuf (GIcon        *icon,
 		    int           icon_size,
@@ -472,28 +353,6 @@ _g_icon_get_pixbuf (GIcon        *icon,
 }
 
 
-GdkPixbuf *
-_g_mime_type_get_icon (const char   *mime_type,
-		       int           icon_size,
-		       GtkIconTheme *icon_theme)
-{
-	GdkPixbuf *pixbuf = NULL;
-	GIcon     *icon;
-
-	if (icon_theme == NULL)
-		icon_theme = gtk_icon_theme_get_default ();
-
-	icon = g_content_type_get_icon (mime_type);
-	if (icon == NULL)
-		icon = g_themed_icon_new ("text-x-generic");
-	pixbuf = _g_icon_get_pixbuf (icon, icon_size, icon_theme);
-
-	g_object_unref (icon);
-
-	return pixbuf;
-}
-
-
 void
 _gtk_show_help_dialog (GtkWindow  *parent,
 		       const char *section)
@@ -513,7 +372,7 @@ _gtk_show_help_dialog (GtkWindow  *parent,
 						  NULL);
 		gtk_dialog_set_default_response (GTK_DIALOG (dialog), GTK_RESPONSE_OK);
 
-		g_signal_connect (G_OBJECT (dialog), "response",
+		g_signal_connect (GTK_MESSAGE_DIALOG (dialog), "response",
 				  G_CALLBACK (gtk_widget_destroy),
 				  NULL);
 
@@ -524,44 +383,6 @@ _gtk_show_help_dialog (GtkWindow  *parent,
 		g_clear_error (&error);
 	}
 	g_free (uri);
-}
-
-
-GtkBuilder *
-_gtk_builder_new_from_file (const char *ui_file)
-{
-	char       *filename;
-	GtkBuilder *builder;
-	GError     *error = NULL;
-
-	filename = g_build_filename (UIDIR, ui_file, NULL);
-	builder = gtk_builder_new ();
-        if (! gtk_builder_add_from_file (builder, filename, &error)) {
-                g_warning ("%s\n", error->message);
-                g_clear_error (&error);
-        }
-	g_free (filename);
-
-        return builder;
-}
-
-
-GtkBuilder *
-_gtk_builder_new_from_resource (const char *resource_path)
-{
-	GtkBuilder *builder;
-	char       *full_path;
-	GError     *error = NULL;
-
-	builder = gtk_builder_new ();
-	full_path = g_strconcat (FILE_ROLLER_RESOURCE_UI_PATH, resource_path, NULL);
-        if (! gtk_builder_add_from_resource (builder, full_path, &error)) {
-                g_warning ("%s\n", error->message);
-                g_clear_error (&error);
-        }
-	g_free (full_path);
-
-        return builder;
 }
 
 
@@ -592,7 +413,13 @@ password_entry_icon_press_cb (GtkEntry            *entry,
 			      GdkEvent            *event,
 			      gpointer             user_data)
 {
-	gtk_entry_set_visibility (entry, ! gtk_entry_get_visibility (entry));
+	gboolean visibility = gtk_entry_get_visibility (entry);
+	gtk_entry_set_visibility (entry, ! visibility);
+	if (visibility) {
+		gtk_entry_set_icon_from_icon_name (entry, GTK_ENTRY_ICON_SECONDARY, "view-reveal-symbolic");
+	} else {
+		gtk_entry_set_icon_from_icon_name (entry, GTK_ENTRY_ICON_SECONDARY, "view-conceal-symbolic");
+	}
 }
 
 
@@ -600,11 +427,11 @@ void
 _gtk_entry_use_as_password_entry (GtkEntry *entry)
 {
 	gtk_entry_set_visibility (entry, FALSE);
-	gtk_entry_set_icon_from_icon_name (entry, GTK_ENTRY_ICON_SECONDARY, "security-medium-symbolic");
+	gtk_entry_set_icon_from_icon_name (entry, GTK_ENTRY_ICON_SECONDARY, "view-reveal-symbolic");
 	gtk_entry_set_icon_activatable (entry, GTK_ENTRY_ICON_SECONDARY, TRUE);
 	gtk_entry_set_icon_tooltip_text (entry, GTK_ENTRY_ICON_SECONDARY, _("Change password visibility"));
 
-	g_signal_connect (entry,
+	g_signal_connect (GTK_ENTRY (entry),
 			  "icon-press",
 			  G_CALLBACK (password_entry_icon_press_cb),
 			  NULL);
@@ -657,7 +484,7 @@ _gtk_header_bar_create_text_button (const char       *label,
 	g_return_val_if_fail (label != NULL, NULL);
 	g_return_val_if_fail (action_name != NULL, NULL);
 
-	button = gtk_button_new_with_label (label);
+	button = gtk_button_new_with_mnemonic (label);
 	gtk_widget_set_valign (button, GTK_ALIGN_CENTER);
 	gtk_style_context_add_class (gtk_widget_get_style_context (button), "text-button");
 	gtk_style_context_remove_class (gtk_widget_get_style_context (button), "image-button");
@@ -715,95 +542,33 @@ _gtk_header_bar_create_image_toggle_button (const char       *icon_name,
 /* -- _gtk_window_add_accelerator_for_action -- */
 
 
-typedef struct {
-	GtkWindow *window;
-	char      *action_name;
-	GVariant  *target;
-} AccelData;
-
-
-static void
-accel_data_free (gpointer  user_data,
-                 GClosure *closure)
-{
-	AccelData *accel_data = user_data;
-
-	g_return_if_fail (accel_data != NULL);
-
-	if (accel_data->target != NULL)
-		g_variant_unref (accel_data->target);
-	g_free (accel_data->action_name);
-	g_free (accel_data);
-}
-
-
-static gboolean
-window_accelerator_activated_cb (GtkAccelGroup	*accel_group,
-				 GObject		*object,
-				 guint		 key,
-				 GdkModifierType	 mod,
-				 gpointer		 user_data)
-{
-	AccelData *accel_data = user_data;
-	GAction   *action;
-
-	action = g_action_map_lookup_action (G_ACTION_MAP (accel_data->window), accel_data->action_name);
-	if (action != NULL) {
-		g_action_activate (action, accel_data->target);
-		return GDK_EVENT_STOP;
-	}
-
-	return GDK_EVENT_PROPAGATE;
-}
-
-
 void
-_gtk_window_add_accelerator_for_action (GtkWindow	*window,
-					GtkAccelGroup	*accel_group,
-					const char	*action_name,
+_gtk_add_accelerator_for_action (const char	*action_name,
 					const char	*accel,
 					GVariant	*target)
 {
-	AccelData	*accel_data;
-	guint		 key;
-	GdkModifierType  mods;
-	GClosure	*closure;
+	g_autofree gchar *detailed_action = NULL;
 
 	if ((action_name == NULL) || (accel == NULL))
 		return;
 
-	if (g_str_has_prefix (action_name, "app."))
-		return;
+	if (target == NULL) {
+		detailed_action = g_strdup(action_name);
+	} else {
+		g_autofree gchar *target_string = g_variant_print (target, TRUE);
+		detailed_action = g_strconcat (action_name, "(", target_string, ")", NULL);
+	}
 
-	accel_data = g_new0 (AccelData, 1);
-	accel_data->window = window;
-	/* remove the win. prefix from the action name */
-	if (g_str_has_prefix (action_name, "win."))
-		accel_data->action_name = g_strdup (action_name + strlen ("win."));
-	else
-		accel_data->action_name = g_strdup (action_name);
-	if (target != NULL)
-		accel_data->target = g_variant_ref (target);
+	_gtk_application_add_accelerator_for_action (GTK_APPLICATION (g_application_get_default ()), detailed_action, accel);
 
-	gtk_accelerator_parse (accel, &key, &mods);
-	closure = g_cclosure_new (G_CALLBACK (window_accelerator_activated_cb),
-				  accel_data,
-				  accel_data_free);
-	gtk_accel_group_connect (accel_group,
-				 key,
-				 mods,
-				 0,
-				 closure);
 }
 
 
-/* -- _gtk_window_add_accelerators_from_menu --  */
+/* -- _gtk_add_accelerators_from_menu --  */
 
 
 static void
-add_accelerators_from_menu_item (GtkWindow      *window,
-				 GtkAccelGroup  *accel_group,
-				 GMenuModel     *model,
+add_accelerators_from_menu_item (GMenuModel     *model,
 				 int             item)
 {
 	GMenuAttributeIter	*iter;
@@ -812,6 +577,7 @@ add_accelerators_from_menu_item (GtkWindow      *window,
 	const char		*accel = NULL;
 	const char		*action = NULL;
 	GVariant		*target = NULL;
+
 
 	iter = g_menu_model_iterate_item_attributes (model, item);
 	while (g_menu_attribute_iter_get_next (iter, &key, &value)) {
@@ -825,21 +591,15 @@ add_accelerators_from_menu_item (GtkWindow      *window,
 	}
 	g_object_unref (iter);
 
-	_gtk_window_add_accelerator_for_action (window,
-						accel_group,
-						action,
-						accel,
-						target);
+	_gtk_add_accelerator_for_action (action, accel, target);
 
 	if (target != NULL)
 		g_variant_unref (target);
 }
 
 
-static void
-add_accelerators_from_menu (GtkWindow      *window,
-			    GtkAccelGroup  *accel_group,
-			    GMenuModel     *model)
+void
+_gtk_add_accelerators_from_menu (GMenuModel *model)
 {
 	int		 i;
 	GMenuLinkIter	*iter;
@@ -847,27 +607,15 @@ add_accelerators_from_menu (GtkWindow      *window,
 	GMenuModel	*m;
 
 	for (i = 0; i < g_menu_model_get_n_items (model); i++) {
-		add_accelerators_from_menu_item (window, accel_group, model, i);
+		add_accelerators_from_menu_item (model, i);
 
 		iter = g_menu_model_iterate_item_links (model, i);
 		while (g_menu_link_iter_get_next (iter, &key, &m)) {
-			add_accelerators_from_menu (window, accel_group, m);
+			_gtk_add_accelerators_from_menu (m);
 			g_object_unref (m);
 		}
 		g_object_unref (iter);
 	}
-}
-
-
-void
-_gtk_window_add_accelerators_from_menu (GtkWindow  *window,
-					GMenuModel *menu)
-{
-	GtkAccelGroup *accel_group;
-
-	accel_group = gtk_accel_group_new ();
-	add_accelerators_from_menu (window, accel_group, menu);
-	gtk_window_add_accel_group (window, accel_group);
 }
 
 
@@ -910,4 +658,67 @@ _gtk_application_add_accelerators (GtkApplication *app,
 							     acc->action_name,
 							     acc->accelerator);
 	}
+}
+
+void
+_gtk_popover_popup_at_selected (GtkPopover *popover, GtkTreeView *tree_view)
+{
+	int width = gtk_widget_get_allocated_width (GTK_WIDGET (tree_view));
+	int height = gtk_widget_get_allocated_height (GTK_WIDGET (tree_view));
+	gdouble center_x = 0.5 * width;
+	gdouble center_y = 0.5 * height;
+
+	GdkRectangle rect;
+	GtkTreeSelection *selection;
+	GList *list;
+
+	selection = gtk_tree_view_get_selection (tree_view);
+	list = gtk_tree_selection_get_selected_rows (selection, NULL);
+	if (list) {
+		int min_y = height;
+		int max_y = 0;
+		int max_height = 0;
+
+		for (GList *item = list; item; item = item->next) {
+			GtkTreePath *path = list->data;
+
+			gtk_tree_view_get_cell_area (tree_view, path, NULL, &rect);
+			gtk_tree_view_convert_bin_window_to_widget_coords (tree_view, rect.x, rect.y, &rect.x, &rect.y);
+
+			min_y = MIN (min_y, rect.y);
+			if (rect.y > max_y) {
+				max_y = rect.y;
+				max_height = rect.height;
+			}
+		}
+
+		rect.x = CLAMP (center_x - 20, 0, width - 40);
+		rect.y = min_y;
+		rect.width = 40;
+		rect.height = max_y + max_height - min_y;
+
+		g_list_free_full (list, (GDestroyNotify) gtk_tree_path_free);
+	} else {
+		rect.x = center_x;
+		rect.y = center_y;
+		rect.width = 1;
+		rect.height = 1;
+	}
+
+	gtk_popover_set_pointing_to (GTK_POPOVER (popover), &rect);
+	gtk_popover_popup (GTK_POPOVER (popover));
+}
+
+void
+_gtk_popover_popup_at_position (GtkPopover *popover, gdouble x, gdouble y)
+{
+	GdkRectangle rect;
+
+	rect.x = x;
+	rect.y = y;
+	rect.width = 1;
+	rect.height = 1;
+
+	gtk_popover_set_pointing_to (GTK_POPOVER (popover), &rect);
+	gtk_popover_popup (GTK_POPOVER (popover));
 }

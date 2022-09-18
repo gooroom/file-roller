@@ -68,7 +68,7 @@ package_installer_terminated (InstallerData *idata,
 						 error_message);
 	}
 	else {
-		update_registered_archives_capabilities ();
+		fr_update_registered_archives_capabilities ();
 		if (fr_window_is_batch_mode (idata->window))
 			fr_window_batch_resume (idata->window);
 		else
@@ -172,7 +172,7 @@ install_packages (InstallerData *idata)
 		if (window != NULL) {
 			GdkCursor *cursor;
 
-			cursor = gdk_cursor_new_for_display (gdk_display_get_default(), GDK_WATCH);
+			cursor = gdk_cursor_new_from_name (gdk_display_get_default(), "wait");
 			gdk_window_set_cursor (window, cursor);
 
 			g_object_unref (cursor);
@@ -285,9 +285,9 @@ file_buffer_ready_cb (GObject      *source_object,
 	g_free (uri);
 	g_free (buffer);
 
-	archive_type = get_preferred_archive_for_mime_type (mime_type, FR_ARCHIVE_CAN_READ_WRITE);
+	archive_type = fr_get_preferred_archive_for_mime_type (mime_type, FR_ARCHIVE_CAN_READ_WRITE);
 	if (archive_type == 0)
-		archive_type = get_preferred_archive_for_mime_type (mime_type, FR_ARCHIVE_CAN_READ);
+		archive_type = fr_get_preferred_archive_for_mime_type (mime_type, FR_ARCHIVE_CAN_READ);
 	if (archive_type == 0) {
 		package_installer_terminated (idata, FR_ERROR_GENERIC, _("Archive type not supported."));
 		return;
@@ -307,9 +307,11 @@ file_buffer_ready_cb (GObject      *source_object,
 	{
 		char      *secondary_text;
 		GtkWidget *dialog;
+		g_autofree char *description;
 
+		description = g_content_type_get_description (mime_type);
 		secondary_text = g_strdup_printf (_("There is no command installed for %s files.\nDo you want to search for a command to open this file?"),
-						  g_content_type_get_description (mime_type));
+		                                  description);
 		dialog = _gtk_message_dialog_new (GTK_WINDOW (idata->window),
 						  GTK_DIALOG_MODAL,
 						  _("Could not open this file type"),
@@ -317,7 +319,7 @@ file_buffer_ready_cb (GObject      *source_object,
 						  _GTK_LABEL_CANCEL, GTK_RESPONSE_NO,
 						  _("_Search Command"), GTK_RESPONSE_YES,
 						  NULL);
-		g_signal_connect (dialog, "response", G_CALLBACK (confirm_search_dialog_response_cb), idata);
+		g_signal_connect (GTK_MESSAGE_DIALOG (dialog), "response", G_CALLBACK (confirm_search_dialog_response_cb), idata);
 		gtk_widget_show (dialog);
 
 		g_free (secondary_text);

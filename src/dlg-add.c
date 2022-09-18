@@ -33,6 +33,7 @@
 #include "gtk-utils.h"
 #include "preferences.h"
 
+#define ADD_FOLDER_OPTIONS_DIR  "file-roller/options"
 
 #define GET_WIDGET(x) (_gtk_builder_get_widget (data->builder, (x)))
 
@@ -47,7 +48,7 @@ typedef struct {
 
 
 static void
-file_selector_destroy_cb (GtkWidget  *widget,
+file_selector_destroy_cb (GtkDialog *dialog,
 			  DialogData *data)
 {
 	g_object_unref (data->builder);
@@ -60,8 +61,8 @@ file_selector_destroy_cb (GtkWidget  *widget,
 static void dlg_add_folder_save_last_options (DialogData *data);
 
 
-static int
-file_selector_response_cb (GtkWidget    *widget,
+static void
+file_selector_response_cb (GtkDialog *dialog,
 			   int           response,
 			   DialogData   *data)
 {
@@ -74,13 +75,13 @@ file_selector_response_cb (GtkWidget    *widget,
 	GList       *files;
 
 	if (response == GTK_RESPONSE_NONE)
-		return TRUE;
+		return;
 
 	dlg_add_folder_save_last_options (data);
 
 	if ((response == GTK_RESPONSE_CANCEL) || (response == GTK_RESPONSE_DELETE_EVENT)) {
 		gtk_widget_destroy (data->dialog);
-		return TRUE;
+		return;
 	}
 
 	current_folder = fr_file_selector_dialog_get_current_folder (FR_FILE_SELECTOR_DIALOG (data->dialog));
@@ -89,9 +90,10 @@ file_selector_response_cb (GtkWidget    *widget,
 
 	if (! _g_file_check_permissions (current_folder, R_OK)) {
 		GtkWidget *d;
-		char      *utf8_path;
+		g_autofree char *utf8_path;
 
 		utf8_path = g_file_get_parse_name (current_folder);
+		g_object_unref (current_folder);
 
 		d = _gtk_error_dialog_new (GTK_WINDOW (window),
 					   GTK_DIALOG_MODAL,
@@ -99,13 +101,9 @@ file_selector_response_cb (GtkWidget    *widget,
 					   _("Could not add the files to the archive"),
 					   _("You don’t have the right permissions to read files from folder “%s”"),
 					   utf8_path);
-		gtk_dialog_run (GTK_DIALOG (d));
-		gtk_widget_destroy (GTK_WIDGET (d));
-
-		g_free (utf8_path);
-		g_object_unref (current_folder);
-
-		return FALSE;
+		g_signal_connect (GTK_MESSAGE_DIALOG (d), "response", G_CALLBACK (gtk_widget_destroy), NULL);
+		gtk_widget_show (d);
+		return;
 	}
 
 	update = gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (GET_WIDGET ("update_checkbutton")));
@@ -140,14 +138,36 @@ file_selector_response_cb (GtkWidget    *widget,
 
 	gtk_widget_destroy (data->dialog);
 
-	return TRUE;
+	return;
 }
 
 
-static void load_options_activate_cb (GtkMenuItem *menu_item, DialogData *data);
-static void save_options_activate_cb (GtkMenuItem *menu_item, DialogData *data);
-static void clear_options_activate_cb (GtkMenuItem *menu_item, DialogData *data);
+static void load_options_activate_cb (GSimpleAction *action,
+	GVariant *parameter,
+	gpointer user_data);
+static void save_options_activate_cb (GSimpleAction *action,
+	GVariant *parameter,
+	gpointer user_data);
+static void clear_options_activate_cb (GSimpleAction *action,
+	GVariant *parameter,
+	gpointer user_data);
 static void dlg_add_folder_load_last_options (DialogData *data);
+
+
+static GActionEntry dlg_entries[] = {
+	{
+		.name = "load-options",
+		.activate = load_options_activate_cb,
+	},
+	{
+		.name = "save-options",
+		.activate = save_options_activate_cb,
+	},
+	{
+		.name = "clear-options",
+		.activate = clear_options_activate_cb,
+	},
+};
 
 
 /* create the "add" dialog. */
@@ -156,8 +176,6 @@ dlg_add (FrWindow *window)
 {
 	DialogData *data;
 	GtkWidget  *options_button;
-	GtkWidget  *options_menu;
-	GtkWidget  *menu_item;
 	gboolean    use_header;
 	GtkWidget  *button;
 
@@ -169,9 +187,7 @@ dlg_add (FrWindow *window)
 
 	g_object_get (data->dialog, "use-header-bar", &use_header, NULL);
 
-	data->builder = _gtk_builder_new_from_resource ("add-dialog-options.ui");
-	if (data->builder == NULL)
-		return;
+	data->builder = gtk_builder_new_from_resource (FILE_ROLLER_RESOURCE_UI_PATH "add-dialog-options.ui");
 	fr_file_selector_dialog_set_extra_widget (FR_FILE_SELECTOR_DIALOG (data->dialog), GET_WIDGET ("extra_widget"));
 
 	/* options menu button */
@@ -182,30 +198,18 @@ dlg_add (FrWindow *window)
 	gtk_menu_button_set_use_popover (GTK_MENU_BUTTON (options_button), TRUE);
 	gtk_widget_show (options_button);
 
-	options_menu = gtk_menu_new ();
-
 	/* load options */
 
-	menu_item = gtk_menu_item_new_with_label (C_("Action", "Load Options"));
-	gtk_widget_show (menu_item);
-	g_signal_connect (menu_item, "activate", G_CALLBACK (load_options_activate_cb), data);
-	gtk_menu_shell_append (GTK_MENU_SHELL (options_menu), menu_item);
+	g_action_map_add_action_entries (G_ACTION_MAP (fr_file_selector_dialog_get_action_map (FR_FILE_SELECTOR_DIALOG (data->dialog))),
+			dlg_entries, G_N_ELEMENTS (dlg_entries),
+			data);
 
-	/* save options */
+	{
+		GMenuModel *menu;
 
-	menu_item = gtk_menu_item_new_with_label (C_("Action", "Save Options"));
-	gtk_widget_show (menu_item);
-	g_signal_connect (menu_item, "activate", G_CALLBACK (save_options_activate_cb), data);
-	gtk_menu_shell_append (GTK_MENU_SHELL (options_menu), menu_item);
-
-	/* clear options */
-
-	menu_item = gtk_menu_item_new_with_label (_("Reset Options"));
-	gtk_widget_show (menu_item);
-	g_signal_connect (menu_item, "activate", G_CALLBACK (clear_options_activate_cb), data);
-	gtk_menu_shell_append (GTK_MENU_SHELL (options_menu), menu_item);
-
-	gtk_menu_button_set_popup (GTK_MENU_BUTTON (options_button), options_menu);
+		menu = G_MENU_MODEL (gtk_builder_get_object (data->builder, "options-menu"));
+		gtk_menu_button_set_menu_model (GTK_MENU_BUTTON (options_button), menu);
+	}
 
 	/* add the buttons */
 
@@ -218,7 +222,7 @@ dlg_add (FrWindow *window)
 	button = gtk_dialog_add_button (GTK_DIALOG (data->dialog),
 					_GTK_LABEL_ADD,
 					GTK_RESPONSE_OK);
-	gtk_style_context_add_class (gtk_widget_get_style_context (button), GTK_STYLE_CLASS_SUGGESTED_ACTION);
+	gtk_style_context_add_class (gtk_widget_get_style_context (button), "suggested-action");
 
 	if (use_header)
 		gtk_header_bar_pack_end (GTK_HEADER_BAR (gtk_dialog_get_header_bar (GTK_DIALOG (data->dialog))),
@@ -230,11 +234,11 @@ dlg_add (FrWindow *window)
 
 	/* signals */
 
-	g_signal_connect (G_OBJECT (data->dialog),
+	g_signal_connect (FR_FILE_SELECTOR_DIALOG (data->dialog),
 			  "destroy",
 			  G_CALLBACK (file_selector_destroy_cb),
 			  data);
-	g_signal_connect (G_OBJECT (data->dialog),
+	g_signal_connect (FR_FILE_SELECTOR_DIALOG (data->dialog),
 			  "response",
 			  G_CALLBACK (file_selector_response_cb),
 			  data);
@@ -299,10 +303,12 @@ sync_widgets_with_options (DialogData *data,
 
 
 static void
-clear_options_activate_cb (GtkMenuItem *menu_item,
-			   DialogData  *data)
+clear_options_activate_cb (GSimpleAction *action,
+			   GVariant *parameter,
+			   gpointer user_data)
 {
 	GFile *folder;
+	DialogData *data = user_data;
 
 	folder = fr_file_selector_dialog_get_current_folder (FR_FILE_SELECTOR_DIALOG (data->dialog));
 	sync_widgets_with_options (data,
@@ -598,7 +604,7 @@ aod_destroy_cb (GtkWidget             *widget,
 
 
 static void
-aod_apply_cb (GtkWidget *widget,
+aod_apply_cb (GtkButton *button,
 	      gpointer   callback_data)
 {
 	LoadOptionsDialogData *aod_data = callback_data;
@@ -686,7 +692,7 @@ aod_update_option_list (LoadOptionsDialogData *aod_data)
 
 
 static void
-aod_remove_cb (GtkWidget             *widget,
+aod_remove_cb (GtkButton *button,
 	       LoadOptionsDialogData *aod_data)
 {
 	GtkTreeSelection *selection;
@@ -720,8 +726,9 @@ aod_remove_cb (GtkWidget             *widget,
 
 
 static void
-load_options_activate_cb (GtkMenuItem *menu_item,
-			  DialogData  *data)
+load_options_activate_cb (GSimpleAction *action,
+			  GVariant *parameter,
+			  gpointer user_data)
 {
 	LoadOptionsDialogData *aod_data;
 	GtkWidget             *ok_button;
@@ -729,15 +736,12 @@ load_options_activate_cb (GtkMenuItem *menu_item,
 	GtkWidget             *remove_button;
 	GtkCellRenderer       *renderer;
 	GtkTreeViewColumn     *column;
+	DialogData *data = user_data;
 
 	aod_data = g_new0 (LoadOptionsDialogData, 1);
 
 	aod_data->data = data;
-	aod_data->builder = _gtk_builder_new_from_resource ("add-options.ui");
-	if (aod_data->builder == NULL) {
-		g_free (aod_data);
-		return;
-	}
+	aod_data->builder = gtk_builder_new_from_resource (FILE_ROLLER_RESOURCE_UI_PATH "add-options.ui");
 
 	/* Get the widgets. */
 
@@ -758,30 +762,30 @@ load_options_activate_cb (GtkMenuItem *menu_item,
 	aod_data->aod_treeview = _gtk_builder_get_widget (aod_data->builder, "aod_treeview");
 
 	ok_button = gtk_dialog_get_widget_for_response (GTK_DIALOG (aod_data->dialog), GTK_RESPONSE_OK);
-	gtk_style_context_add_class (gtk_widget_get_style_context (ok_button), GTK_STYLE_CLASS_SUGGESTED_ACTION);
+	gtk_style_context_add_class (gtk_widget_get_style_context (ok_button), "suggested-action");
 	cancel_button = gtk_dialog_get_widget_for_response (GTK_DIALOG (aod_data->dialog), GTK_RESPONSE_CANCEL);
 	remove_button = gtk_dialog_get_widget_for_response (GTK_DIALOG (aod_data->dialog), RESPONSE_DELETE_OPTIONS);
-	gtk_style_context_add_class (gtk_widget_get_style_context (remove_button), GTK_STYLE_CLASS_DESTRUCTIVE_ACTION);
+	gtk_style_context_add_class (gtk_widget_get_style_context (remove_button), "destructive-action");
 
 	/* Set the signals handlers. */
 
-	g_signal_connect (G_OBJECT (aod_data->dialog),
+	g_signal_connect (GTK_DIALOG (aod_data->dialog),
 			  "destroy",
 			  G_CALLBACK (aod_destroy_cb),
 			  aod_data);
-	g_signal_connect (G_OBJECT (aod_data->aod_treeview),
+	g_signal_connect (GTK_TREE_VIEW (aod_data->aod_treeview),
 			  "row_activated",
 			  G_CALLBACK (aod_activated_cb),
 			  aod_data);
-	g_signal_connect_swapped (G_OBJECT (cancel_button),
+	g_signal_connect_swapped (GTK_BUTTON (cancel_button),
 				  "clicked",
 				  G_CALLBACK (gtk_widget_destroy),
-				  G_OBJECT (aod_data->dialog));
-	g_signal_connect (G_OBJECT (ok_button),
+				  aod_data->dialog);
+	g_signal_connect (GTK_BUTTON (ok_button),
 			  "clicked",
 			  G_CALLBACK (aod_apply_cb),
 			  aod_data);
-	g_signal_connect (G_OBJECT (remove_button),
+	g_signal_connect (GTK_BUTTON (remove_button),
 			  "clicked",
 			  G_CALLBACK (aod_remove_cb),
 			  aod_data);
@@ -822,12 +826,14 @@ load_options_activate_cb (GtkMenuItem *menu_item,
 
 
 static void
-save_options_activate_cb (GtkMenuItem *menu_item,
-			  DialogData  *data)
+save_options_activate_cb (GSimpleAction *action,
+			  GVariant *parameter,
+			  gpointer user_data)
 {
 	GFile *options_dir;
 	GFile *options_file;
 	char  *opt_filename;
+	DialogData *data = user_data;
 
 	options_dir = _g_file_new_user_config_subdir (ADD_FOLDER_OPTIONS_DIR, TRUE);
 	_g_file_make_directory_tree (options_dir, 0700, NULL);

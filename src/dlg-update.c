@@ -123,6 +123,15 @@ update_file_list (DialogData *data)
 	GList       *scan;
 	GtkTreeIter  iter;
 
+	/*gtk_window_set_modal (GTK_WINDOW (data->update_files_dialog), FALSE);*/
+	gtk_widget_hide (data->update_files_dialog);
+	/*gtk_window_set_modal (GTK_WINDOW (data->update_file_dialog), FALSE);*/
+	gtk_widget_hide (data->update_file_dialog);
+
+	if (data->file_list == NULL) {
+		return;
+	}
+
 	n_files = g_list_length (data->file_list);
 
 	/* update the file list */
@@ -208,22 +217,12 @@ update_file_list (DialogData *data)
 	/* show the appropriate dialog */
 
 	if (n_files == 1) {
-		/*gtk_window_set_modal (GTK_WINDOW (data->update_files_dialog), FALSE);*/
-		gtk_widget_hide (data->update_files_dialog);
 		/*gtk_window_set_modal (GTK_WINDOW (data->update_file_dialog), TRUE);*/
 		gtk_widget_show (data->update_file_dialog);
 	}
 	else if (n_files > 1) {
-		/*gtk_window_set_modal (GTK_WINDOW (data->update_file_dialog), FALSE);*/
-		gtk_widget_hide (data->update_file_dialog);
 		/*gtk_window_set_modal (GTK_WINDOW (data->update_files_dialog), TRUE);*/
 		gtk_widget_show (data->update_files_dialog);
-	}
-	else { /* n_files == 0 */
-		/*gtk_window_set_modal (GTK_WINDOW (data->update_files_dialog), FALSE);*/
-		gtk_widget_hide (data->update_files_dialog);
-		/*gtk_window_set_modal (GTK_WINDOW (data->update_file_dialog), FALSE);*/
-		gtk_widget_hide (data->update_file_dialog);
 	}
 }
 
@@ -250,7 +249,7 @@ n_selected (DialogData *data)
 
 static void
 is_selected_toggled (GtkCellRendererToggle *cell,
-		     char                  *path_string,
+		     const char            *path_string,
 		     gpointer               callback_data)
 {
 	DialogData   *data  = callback_data;
@@ -300,11 +299,7 @@ dlg_update (FrWindow *window)
 
 	data = g_new0 (DialogData, 1);
 
-	data->builder = _gtk_builder_new_from_resource ("update.ui");
-	if (data->builder == NULL) {
-		g_free (data);
-		return NULL;
-	}
+	data->builder = gtk_builder_new_from_resource (FILE_ROLLER_RESOURCE_UI_PATH "update.ui");
 
 	data->file_list = NULL;
 	data->window = g_object_ref (window);
@@ -337,19 +332,19 @@ dlg_update (FrWindow *window)
 
 	/* Set the signals handlers. */
 
-	g_signal_connect (G_OBJECT (data->update_file_dialog),
+	g_signal_connect (GTK_DIALOG (data->update_file_dialog),
 			  "destroy",
 			  G_CALLBACK (update_dialog_destroy),
 			  data);
-	g_signal_connect (G_OBJECT (data->update_file_dialog),
+	g_signal_connect (GTK_DIALOG (data->update_file_dialog),
 			  "response",
 			  G_CALLBACK (update_dialog_response),
 			  data);
-	g_signal_connect (G_OBJECT (data->update_files_dialog),
+	g_signal_connect (GTK_DIALOG (data->update_files_dialog),
 			  "destroy",
 			  G_CALLBACK (update_dialog_destroy),
 			  data);
-	g_signal_connect (G_OBJECT (data->update_files_dialog),
+	g_signal_connect (GTK_DIALOG (data->update_files_dialog),
 			  "response",
 			  G_CALLBACK (update_dialog_response),
 			  data);
@@ -370,7 +365,7 @@ dlg_update (FrWindow *window)
 	column = gtk_tree_view_column_new ();
 
 	renderer = gtk_cell_renderer_toggle_new ();
-        g_signal_connect (G_OBJECT (renderer),
+        g_signal_connect (GTK_CELL_RENDERER_TOGGLE (renderer),
                           "toggled",
                           G_CALLBACK (is_selected_toggled),
                           data);
