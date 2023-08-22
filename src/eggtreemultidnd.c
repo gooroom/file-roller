@@ -205,8 +205,7 @@ selection_foreach (GtkTreeModel *model,
 static void
 path_list_free (GList *path_list)
 {
-  g_list_foreach (path_list, (GFunc) gtk_tree_row_reference_free, NULL);
-  g_list_free (path_list);
+  g_list_free_full (path_list, (GDestroyNotify) gtk_tree_row_reference_free);
 }
 
 
@@ -229,7 +228,7 @@ get_context_data (GdkDragContext *context)
 }
 
 
-static gboolean
+static void
 egg_tree_multi_drag_drag_data_get (GtkWidget        *widget,
 				   GdkDragContext   *context,
 				   GtkSelectionData *selection_data,
@@ -243,11 +242,11 @@ egg_tree_multi_drag_drag_data_get (GtkWidget        *widget,
   tree_view = GTK_TREE_VIEW (widget);
   model = gtk_tree_view_get_model (tree_view);
   if (model == NULL)
-    return FALSE;
+    return;
 
   path_list = get_context_data (context);
   if (path_list == NULL)
-    return FALSE;
+    return;
 
   /* We can implement the GTK_TREE_MODEL_ROW target generically for
    * any model; for DragSource models there are some other targets
@@ -255,12 +254,11 @@ egg_tree_multi_drag_drag_data_get (GtkWidget        *widget,
    */
 
   if (! EGG_IS_TREE_MULTI_DRAG_SOURCE (model))
-    return FALSE;
+    return;
 
-  return egg_tree_multi_drag_source_drag_data_get (EGG_TREE_MULTI_DRAG_SOURCE (model),
-      						   context,
-						   selection_data,
-						   path_list);
+  egg_tree_multi_drag_source_drag_data_get(EGG_TREE_MULTI_DRAG_SOURCE(model),
+                                           context, selection_data,
+                                           path_list);
 }
 
 
@@ -372,7 +370,7 @@ egg_tree_multi_drag_motion_event (GtkWidget      *widget,
 			  /* create a multi row drag icon */
 
 			  const int        icon_offset = DRAG_ICON_OFFSET;
-			  GdkRectangle     icon_extents;
+			  GdkRectangle     icon_extents = { };
 			  cairo_surface_t *multi_drag_icon;
 			  cairo_t         *cr;
 			  int              n_icons, i, offset;
@@ -504,7 +502,7 @@ egg_tree_multi_drag_button_press_event (GtkWidget      *widget,
       if (priv_data->motion_notify_handler == 0)
         {
           priv_data->motion_notify_handler =
-	    g_signal_connect (G_OBJECT (tree_view),
+	    g_signal_connect (tree_view,
 	  		      "motion_notify_event",
 			      G_CALLBACK (egg_tree_multi_drag_motion_event),
 			      NULL);
@@ -513,7 +511,7 @@ egg_tree_multi_drag_button_press_event (GtkWidget      *widget,
       if (priv_data->drag_data_get_handler == 0)
 	{
 	  priv_data->drag_data_get_handler =
-	    g_signal_connect (G_OBJECT (tree_view),
+	    g_signal_connect (tree_view,
 			      "drag_data_get",
 			      G_CALLBACK (egg_tree_multi_drag_drag_data_get),
 			      NULL);
@@ -534,11 +532,11 @@ void
 egg_tree_multi_drag_add_drag_support (GtkTreeView *tree_view)
 {
   g_return_if_fail (GTK_IS_TREE_VIEW (tree_view));
-  g_signal_connect (G_OBJECT (tree_view),
+  g_signal_connect (tree_view,
 		    "button_press_event",
 		    G_CALLBACK (egg_tree_multi_drag_button_press_event),
 		    NULL);
-  g_signal_connect (G_OBJECT (tree_view),
+  g_signal_connect (tree_view,
 		    "button_release_event",
 		    G_CALLBACK (egg_tree_multi_drag_button_release_event),
 		    NULL);

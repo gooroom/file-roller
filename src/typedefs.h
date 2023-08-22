@@ -25,10 +25,6 @@
 #include <glib.h>
 #include <glib-object.h>
 
-#define MEGABYTE (1024 * 1024)
-
-#define ADD_FOLDER_OPTIONS_DIR  "file-roller/options"
-
 typedef enum {
 	FR_CLIPBOARD_OP_CUT,
 	FR_CLIPBOARD_OP_COPY
@@ -68,11 +64,9 @@ typedef enum { /*< skip >*/
 	FR_ARCHIVE_CAN_ENCRYPT = 1 << 3,
 	FR_ARCHIVE_CAN_ENCRYPT_HEADER = 1 << 4,
 	FR_ARCHIVE_CAN_CREATE_VOLUMES = 1 << 5
-} FrArchiveCap;
+} FrArchiveCaps;
 
 #define FR_ARCHIVE_CAN_READ_WRITE (FR_ARCHIVE_CAN_READ | FR_ARCHIVE_CAN_WRITE)
-
-typedef guint8 FrArchiveCaps;
 
 typedef struct {
 	const char    *mime_type;

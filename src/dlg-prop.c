@@ -63,11 +63,7 @@ dlg_prop (FrWindow *window)
 
 	data = g_new (DialogData, 1);
 
-	data->builder = _gtk_builder_new_from_resource ("properties.ui");
-	if (data->builder == NULL) {
-		g_free (data);
-		return;
-	}
+	data->builder = gtk_builder_new_from_resource (FILE_ROLLER_RESOURCE_UI_PATH "properties.ui");
 
 	/* Get the widgets. */
 	table = _gtk_builder_get_widget (data->builder, "content");
@@ -117,16 +113,21 @@ dlg_prop (FrWindow *window)
 
 	/**/
 
-	label = _gtk_builder_get_widget (data->builder, "p_date_label");
-	s = _g_time_to_string (_g_file_get_file_mtime (fr_window_get_archive_file (window)));
-	gtk_label_set_text (GTK_LABEL (label), s);
-	g_free (s);
+	{
+		g_autoptr (GDateTime) date_time;
+
+		label = _gtk_builder_get_widget (data->builder, "p_date_label");
+		date_time = g_date_time_new_from_unix_local (_g_file_get_file_mtime (fr_window_get_archive_file (window)));
+		s = g_date_time_format (date_time, _("%d %B %Y, %H:%M"));
+		gtk_label_set_text (GTK_LABEL (label), s);
+		g_free (s);
+	}
 
 	/**/
 
 	label = _gtk_builder_get_widget (data->builder, "p_size_label");
 	size = _g_file_get_file_size (fr_window_get_archive_file (window));
-	s = g_format_size (size);
+	s = g_format_size_full (size, G_FORMAT_SIZE_LONG_FORMAT);
 	gtk_label_set_text (GTK_LABEL (label), s);
 	g_free (s);
 
@@ -134,16 +135,14 @@ dlg_prop (FrWindow *window)
 
 	uncompressed_size = 0;
 	if (fr_window_archive_is_present (window)) {
-		int i;
-
-		for (i = 0; i < window->archive->files->len; i++) {
-			FileData *fd = g_ptr_array_index (window->archive->files, i);
+		for (guint i = 0; i < window->archive->files->len; i++) {
+			FrFileData *fd = g_ptr_array_index (window->archive->files, i);
 			uncompressed_size += fd->size;
 		}
 	}
 
 	label = _gtk_builder_get_widget (data->builder, "p_uncomp_size_label");
-	s = g_format_size (uncompressed_size);
+	s = g_format_size_full (uncompressed_size, G_FORMAT_SIZE_LONG_FORMAT);
 	gtk_label_set_text (GTK_LABEL (label), s);
 	g_free (s);
 
@@ -168,7 +167,7 @@ dlg_prop (FrWindow *window)
 
 	/* Set the signals handlers. */
 
-	g_signal_connect (G_OBJECT (data->dialog),
+	g_signal_connect (data->dialog,
 			  "destroy",
 			  G_CALLBACK (destroy_cb),
 			  data);

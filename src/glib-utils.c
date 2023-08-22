@@ -76,8 +76,7 @@ _g_object_list_ref (GList *list)
 void
 _g_object_list_unref (GList *list)
 {
-	g_list_foreach (list, (GFunc) g_object_unref, NULL);
-	g_list_free (list);
+	g_list_free_full (list, (GDestroyNotify) g_object_unref);
 }
 
 /* enum */
@@ -203,7 +202,7 @@ count_chars_to_escape (const char *str,
 }
 
 
-char *
+static char *
 _g_str_escape_full (const char *str,
 		    const char *meta_chars,
 		    const char  prefix,
@@ -462,8 +461,7 @@ _g_string_list_free (GList *path_list)
 {
 	if (path_list == NULL)
 		return;
-	g_list_foreach (path_list, (GFunc) g_free, NULL);
-	g_list_free (path_list);
+	g_list_free_full (path_list, g_free);
 }
 
 
@@ -477,74 +475,6 @@ _g_string_list_dup (GList *path_list)
 		new_list = g_list_prepend (new_list, g_strdup (scan->data));
 
 	return g_list_reverse (new_list);
-}
-
-
-/* GPtrArray */
-
-
-GPtrArray *
-_g_ptr_array_copy (GPtrArray *array)
-{
-	GPtrArray *new_array;
-
-	if (array == NULL)
-		return NULL;
-
-	new_array = g_ptr_array_sized_new (array->len);
-	memcpy (new_array->pdata, array->pdata, array->len * sizeof (gpointer));
-	new_array->len = array->len;
-
-	return new_array;
-}
-
-
-void
-_g_ptr_array_free_full (GPtrArray *array,
-                        GFunc      free_func,
-                        gpointer   user_data)
-{
-	g_ptr_array_foreach (array, free_func, user_data);
-	g_ptr_array_free (array, TRUE);
-}
-
-
-void
-_g_ptr_array_reverse (GPtrArray *array)
-{
-	int      i, j;
-	gpointer tmp;
-
-	for (i = 0; i < array->len / 2; i++) {
-		j = array->len - i - 1;
-		tmp = g_ptr_array_index (array, i);
-		g_ptr_array_index (array, i) = g_ptr_array_index (array, j);
-		g_ptr_array_index (array, j) = tmp;
-	}
-}
-
-
-int
-_g_ptr_array_binary_search (GPtrArray    *array,
-			   gpointer      value,
-			   GCompareFunc  func)
-{
-	int l, r, p, cmp = -1;
-
-	l = 0;
-	r = array->len;
-	while (l < r) {
-		p = l + ((r - l) / 2);
-		cmp = func(value, &g_ptr_array_index (array, p));
-		if (cmp == 0)
-			return p;
-		else if (cmp < 0)
-			r = p;
-		else
-			l = p + 1;
-	}
-
-	return -1;
 }
 
 
@@ -766,30 +696,6 @@ _g_regexp_split_from_patterns (const char         *pattern_string,
 	g_strfreev (patterns);
 
 	return regexps;
-}
-
-
-/* time */
-
-
-char *
-_g_time_to_string (time_t time)
-{
-	struct tm *tm;
-	char       s_time[256];
-	char      *locale_format = NULL;
-	char      *time_utf8;
-
-	tm = localtime (&time);
-	/* This is the time format used in the "Date Modified" column and
-	 * in the Properties dialog.  See the man page of strftime for an
-	 * explanation of the values. */
-	locale_format = g_locale_from_utf8 (_("%d %B %Y, %H:%M"), -1, NULL, NULL, NULL);
-	strftime (s_time, sizeof (s_time) - 1, locale_format, tm);
-	g_free (locale_format);
-	time_utf8 = g_locale_to_utf8 (s_time, -1, NULL, NULL, NULL);
-
-	return time_utf8;
 }
 
 
@@ -1042,7 +948,7 @@ _g_path_get_relative_basename (const char *path,
 			       const char *base_dir,
 			       gboolean    junk_paths)
 {
-	int         base_dir_len;
+	size_t      base_dir_len;
 	const char *base_path;
 
 	if (junk_paths)
@@ -1153,7 +1059,7 @@ gboolean
 _g_filename_has_extension (const char *filename,
 		   const char *ext)
 {
-	int filename_l, ext_l;
+	size_t filename_l, ext_l;
 
 	filename_l = strlen (filename);
 	ext_l = strlen (ext);
@@ -1230,9 +1136,7 @@ _g_mime_type_get_from_content (char  *buffer,
 		{ 0,  4, "\x28\xB5\x2F\xFD",                     "application/zstd"            },
 	};
 
-	int  i;
-
-	for (i = 0; i < G_N_ELEMENTS (magic_ids); i++) {
+	for (size_t i = 0; i < G_N_ELEMENTS (magic_ids); i++) {
 		const struct magic * const magic = &magic_ids[i];
 
 		if ((magic->off + magic->len) > buffer_size)
@@ -1476,7 +1380,7 @@ int
 _g_line_get_index_from_pattern (const char *line,
 				const char *pattern)
 {
-	int         line_l, pattern_l;
+	size_t      line_l, pattern_l;
 	const char *l;
 
 	line_l = strlen (line);
@@ -1552,6 +1456,20 @@ _g_line_get_prev_field (const char *line,
 	return g_strndup (f_start + 1, f_end - f_start);
 }
 
+/* threading */
+
+gchar *
+fr_get_thread_count (void)
+{
+	gchar *cpus;
+	if (g_get_num_processors() >= 8)
+		cpus = g_strdup_printf("%u", g_get_num_processors() - 2);
+	else if (g_get_num_processors() >= 4)
+		cpus = g_strdup_printf("%u", g_get_num_processors() - 1);
+	else
+		cpus = g_strdup_printf("%u", g_get_num_processors());
+	return cpus;
+}
 
 /* debug */
 

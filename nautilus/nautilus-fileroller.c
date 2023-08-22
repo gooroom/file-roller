@@ -38,21 +38,27 @@ extract_to_callback (NautilusMenuItem *item,
 		     gpointer          user_data)
 {
 	GList            *files;
+	GList            *scan;
 	NautilusFileInfo *file;
-	char             *uri, *default_dir;
+	g_autofree char *default_dir = NULL;
 	GString          *cmd;
+	g_autofree char *quoted_default_dir = NULL;
 
 	files = g_object_get_data (G_OBJECT (item), "files");
 	file = files->data;
 
-	uri = nautilus_file_info_get_uri (file);
 	default_dir = nautilus_file_info_get_parent_uri (file);
+	quoted_default_dir = g_shell_quote (default_dir);
 
 	cmd = g_string_new ("file-roller");
-	g_string_append_printf (cmd,
-				" --default-dir=%s --extract %s",
-				g_shell_quote (default_dir),
-				g_shell_quote (uri));
+	g_string_append_printf (cmd, " --default-dir=%s --extract", quoted_default_dir);
+
+	for (scan = files; scan; scan = scan->next) {
+		NautilusFileInfo *file = scan->data;
+		g_autofree char *uri = nautilus_file_info_get_uri (file);
+		g_autofree char *quoted_uri = g_shell_quote (uri);
+		g_string_append_printf (cmd, " %s", quoted_uri);
+	}
 
 #ifdef DEBUG
 	g_print ("EXEC: %s\n", cmd->str);
@@ -61,8 +67,6 @@ extract_to_callback (NautilusMenuItem *item,
 	g_spawn_command_line_async (cmd->str, NULL);
 
 	g_string_free (cmd, TRUE);
-	g_free (default_dir);
-	g_free (uri);
 }
 
 
@@ -71,27 +75,17 @@ extract_here_callback (NautilusMenuItem *item,
 		       gpointer          user_data)
 {
 	GList            *files, *scan;
-	NautilusFileInfo *file;
-	char             *dir;
 	GString          *cmd;
 
 	files = g_object_get_data (G_OBJECT (item), "files");
-	file = files->data;
 
-	dir = nautilus_file_info_get_parent_uri (file);
-
-	cmd = g_string_new ("file-roller");
-	g_string_append_printf (cmd," --extract-here --notify");
-
-	g_free (dir);
+	cmd = g_string_new ("file-roller --extract-here --notify");
 
 	for (scan = files; scan; scan = scan->next) {
 		NautilusFileInfo *file = scan->data;
-		char             *uri;
-
-		uri = nautilus_file_info_get_uri (file);
-		g_string_append_printf (cmd, " %s", g_shell_quote (uri));
-		g_free (uri);
+		g_autofree char *uri = nautilus_file_info_get_uri (file);
+		g_autofree char *quoted_uri = g_shell_quote (uri);
+		g_string_append_printf (cmd, " %s", quoted_uri);
 	}
 
 	g_spawn_command_line_async (cmd->str, NULL);
@@ -128,8 +122,6 @@ static struct {
 		{ "application/x-lhz", TRUE },
 		{ "application/x-lzop", TRUE },
 		{ "application/x-ms-wim", TRUE },
-		{ "application/x-rar", TRUE },
-		{ "application/x-rar-compressed", TRUE },
 		{ "application/x-rpm", TRUE },
 		{ "application/x-rzip", TRUE },
 		{ "application/x-stuffit", TRUE },
@@ -215,7 +207,6 @@ unsupported_scheme (NautilusFileInfo *file)
 
 static GList *
 nautilus_fr_get_file_items (NautilusMenuProvider *provider,
-			    GtkWidget            *window,
 			    GList                *files)
 {
 	GList    *items = NULL;
@@ -301,22 +292,22 @@ nautilus_fr_get_file_items (NautilusMenuProvider *provider,
 
 
 static void
-nautilus_fr_menu_provider_iface_init (NautilusMenuProviderIface *iface)
+nautilus_fr_menu_provider_interface_init (NautilusMenuProviderInterface *g_iface, gpointer iface_data)
 {
-	iface->get_file_items = nautilus_fr_get_file_items;
+	g_iface->get_file_items = nautilus_fr_get_file_items;
 }
 
 
 static void
-nautilus_fr_instance_init (NautilusFr *fr)
+nautilus_fr_instance_init (NautilusFr *fr, NautilusFrClass* g_class)
 {
 }
 
 
 static void
-nautilus_fr_class_init (NautilusFrClass *class)
+nautilus_fr_class_init (NautilusFrClass *g_class, gpointer class_data)
 {
-	parent_class = g_type_class_peek_parent (class);
+	parent_class = g_type_class_peek_parent (g_class);
 }
 
 
@@ -334,19 +325,19 @@ void
 nautilus_fr_register_type (GTypeModule *module)
 {
 	static const GTypeInfo info = {
-		sizeof (NautilusFrClass),
-		(GBaseInitFunc) NULL,
-		(GBaseFinalizeFunc) NULL,
-		(GClassInitFunc) nautilus_fr_class_init,
-		NULL,
-		NULL,
-		sizeof (NautilusFr),
-		0,
-		(GInstanceInitFunc) nautilus_fr_instance_init,
+		.class_size = sizeof (NautilusFrClass),
+		.base_init = (GBaseInitFunc) NULL,
+		.base_finalize = (GBaseFinalizeFunc) NULL,
+		.class_init = (GClassInitFunc) nautilus_fr_class_init,
+		.class_finalize = NULL,
+		.class_data = NULL,
+		.instance_size = sizeof (NautilusFr),
+		.n_preallocs = 0,
+		.instance_init = (GInstanceInitFunc) nautilus_fr_instance_init,
 	};
 
-	static const GInterfaceInfo menu_provider_iface_info = {
-		(GInterfaceInitFunc) nautilus_fr_menu_provider_iface_init,
+	static const GInterfaceInfo menu_provider_interface_info = {
+		(GInterfaceInitFunc) nautilus_fr_menu_provider_interface_init,
 		NULL,
 		NULL
 	};
@@ -359,5 +350,5 @@ nautilus_fr_register_type (GTypeModule *module)
 	g_type_module_add_interface (module,
 				     fr_type,
 				     NAUTILUS_TYPE_MENU_PROVIDER,
-				     &menu_provider_iface_info);
+				     &menu_provider_interface_info);
 }

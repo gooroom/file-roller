@@ -132,7 +132,7 @@ fr_application_activate_about (GSimpleAction *action,
 			       "authors", authors,
 			       "documenters", documenters,
 			       "translator-credits", _("translator-credits"),
-			       "logo-icon-name", "org.gnome.ArchiveManager",
+			       "logo-icon-name", "org.gnome.FileRoller",
 			       "license-type", GTK_LICENSE_GPL_2_0,
 			       "website", "https://wiki.gnome.org/Apps/FileRoller",
 			       "wrap-license", TRUE,
@@ -150,13 +150,37 @@ fr_application_activate_quit (GSimpleAction *action,
 
 
 static const GActionEntry app_menu_entries[] = {
-	{ "new",  fr_application_activate_new },
-	{ "open",  fr_application_activate_open },
-	{ PREF_UI_VIEW_SIDEBAR, toggle_action_activated, NULL, "true", fr_application_activate_view_sidebar },
-	{ PREF_LISTING_LIST_MODE, fr_application_activate_list_mode, "s", "'as-dir'", NULL },
-	{ "help",  fr_application_activate_help },
-	{ "about", fr_application_activate_about },
-	{ "quit",  fr_application_activate_quit }
+	{
+		.name = "new",
+		.activate = fr_application_activate_new,
+	},
+	{
+		.name = "open",
+		.activate = fr_application_activate_open,
+	},
+	{
+		.name = PREF_UI_VIEW_SIDEBAR,
+		.activate = fr_toggle_action_activated,
+		.state = "true",
+		.change_state = fr_application_activate_view_sidebar },
+	{
+		.name = PREF_LISTING_LIST_MODE,
+		.activate = fr_application_activate_list_mode,
+		.parameter_type = "s",
+		.state = "'as-dir'",
+	},
+	{
+		.name = "help",
+		.activate = fr_application_activate_help,
+	},
+	{
+		.name = "about",
+		.activate = fr_application_activate_about,
+	},
+	{
+		.name = "quit",
+		.activate = fr_application_activate_quit,
+	},
 };
 
 
@@ -198,7 +222,7 @@ pref_list_mode_changed (GSettings  *settings,
 
 
 void
-initialize_app_menu (GApplication *application)
+fr_initialize_app_menu (GApplication *application)
 {
 	GSettings *settings;
 
@@ -229,7 +253,7 @@ initialize_app_menu (GApplication *application)
 
 
 void
-initialize_app_menubar (GApplication *application)
+fr_initialize_app_menubar (GApplication *application)
 {
 	GtkBuilder *builder;
 	GSettings  *settings;
@@ -239,7 +263,7 @@ initialize_app_menubar (GApplication *application)
 					 G_N_ELEMENTS (app_menu_entries),
 					 application);
 
-	builder = _gtk_builder_new_from_resource ("app-menubar.ui");
+	builder = gtk_builder_new_from_resource (FILE_ROLLER_RESOURCE_UI_PATH "app-menubar.ui");
 	gtk_application_set_menubar (GTK_APPLICATION (application),
 				     G_MENU_MODEL (gtk_builder_get_object (builder, "app-menubar")));
 	g_object_unref (builder);

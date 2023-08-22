@@ -73,10 +73,6 @@ char *              _g_str_substitute              (const char          *str,
 						    const char          *to_str);
 gboolean            _g_str_equal                   (const char          *s1,
 						    const char          *s2);
-char*               _g_str_escape_full             (const char          *str,
-						    const char          *meta_chars,
-						    const char           prefix,
-						    const char           postfix);
 char*               _g_str_escape                  (const char          *str,
 						    const char          *meta_chars);
 char *              _g_str_shell_escape            (const char          *filename);
@@ -106,17 +102,6 @@ gboolean            _g_strv_remove                 (char               **str_arr
 void                _g_string_list_free            (GList               *path_list);
 GList *             _g_string_list_dup             (GList               *path_list);
 
-/* GPtrArray */
-
-GPtrArray *         _g_ptr_array_copy              (GPtrArray           *array);
-void                _g_ptr_array_free_full         (GPtrArray           *array,
-                       				    GFunc                func,
-                       				    gpointer             user_data);
-void                _g_ptr_array_reverse           (GPtrArray           *array);
-int                 _g_ptr_array_binary_search     (GPtrArray           *array,
-						    gpointer             value,
-						    GCompareFunc         func);
-
 /* GRegex */
 
 gboolean            _g_regexp_matchv               (GRegex             **regexps,
@@ -126,10 +111,6 @@ void                _g_regexp_freev                (GRegex             **regexps
 char **             _g_regexp_get_patternv         (const char          *pattern_string);
 GRegex **           _g_regexp_split_from_patterns  (const char          *pattern_string,
 			                            GRegexCompileFlags   compile_options);
-
-/* time */
-
-char *              _g_time_to_string              (time_t               time);
 
 /* uri/path/filename */
 
@@ -204,6 +185,10 @@ char*               _g_line_get_next_field         (const char          *line,
 char*               _g_line_get_prev_field         (const char          *line,
 						    int                  start_from,
 						    int                  field_n);
+
+/* threading */
+
+gchar * 	   fr_get_thread_count 		   (void);
 
 /* debug */
 
