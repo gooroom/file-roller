@@ -1,3 +1,11 @@
+file-roller (43.0-1+grm4u1) unstable; urgency=medium
+
+  [ cjheo ]
+  * [a7d3417e] Added patch to fix security vulnerability (CWE-120)
+  * [f6639329] Added patch to fix CPPCheck Warnings
+
+ -- Gooroom Autobuilder <jenkins@gooroom.kr>  Mon, 11 Mar 2024 09:15:43 +0900
+
 file-roller (43.0-1) unstable; urgency=medium
 
   * New upstream release
