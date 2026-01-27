@@ -1,10 +1,105 @@
-file-roller (43.0-1+grm4u1) unstable; urgency=medium
+file-roller (44.6-3+grm5~alpha1) gooroom-5.0-unstable; urgency=medium
 
-  [ cjheo ]
-  * [a7d3417e] Added patch to fix security vulnerability (CWE-120)
-  * [f6639329] Added patch to fix CPPCheck Warnings
+  * local package: Rebase for Gooroom 5.0 (Debian Trixie)
+  * Add Gooroom patches:
+    - 02_gooroom-CWE-120.patch: Fix buffer overflow vulnerability
+    - 03_gooroom-fix-CPPCheck-warnings.patch: Fix code quality warnings
 
- -- Gooroom Autobuilder <jenkins@gooroom.kr>  Mon, 11 Mar 2024 09:15:43 +0900
+ -- jongkyung.woo <jkwoo@gooroom.kr>  Mon, 27 Jan 2026 14:01:00 +0900
+
+file-roller (44.6-3) unstable; urgency=medium
+
+  * Restore accidentally removed Standards-Version
+  * Remove obsolete override_dh_gnome_clean
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Wed, 03 Dec 2025 22:10:09 -0500
+
+file-roller (44.6-2) unstable; urgency=medium
+
+  * Remove obsolete Suggests: zoo (Closes: #885503, #1119000)
+  * Bump Standards Version to 4.7.2
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Thu, 20 Nov 2025 17:50:32 -0500
+
+file-roller (44.6-1) unstable; urgency=medium
+
+  * New upstream release
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Mon, 20 Oct 2025 10:54:52 -0400
+
+file-roller (44.5-1) unstable; urgency=medium
+
+  * New upstream release
+  * Run wrap-and-sort
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Mon, 10 Feb 2025 08:27:21 -0500
+
+file-roller (44.4-1) unstable; urgency=medium
+
+  * New upstream release
+  * Bump Standards Version to 4.7.0
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Mon, 25 Nov 2024 09:32:04 -0500
+
+file-roller (44.3-1) unstable; urgency=medium
+
+  * New upstream release
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Mon, 20 May 2024 15:56:55 -0400
+
+file-roller (44.1-1) unstable; urgency=medium
+
+  * New upstream release
+  * Revert "Cherry-pick 5 patches": patches were applied in new release
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Wed, 10 Apr 2024 08:59:03 -0400
+
+file-roller (44-2) unstable; urgency=medium
+
+  * Cherry-pick 5 patches to fix various issues
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Tue, 02 Apr 2024 14:45:40 -0400
+
+file-roller (44-1) unstable; urgency=medium
+
+  * New upstream release (LP: #2059335)
+  * Drop patch applied in new release
+  * Depend on 7zip instead of p7zip on Debian (Closes: #1042447)
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Wed, 27 Mar 2024 17:38:22 -0400
+
+file-roller (44~beta-1) unstable; urgency=medium
+
+  * New upstream release
+  * debian/control: Bump minimum required libglib2.0-dev to 2.38.0
+  * debian/control: Update to build with GTK 4, following upstream
+  * debian/patches/ftbfs-gdkscreen.patch: Add patch to drop call to
+    deprecated and removed GdkScreen-related method causing FTBFS
+    with -Werror=implicit-function-declaration
+  * debian/copyright: Drop superfluous 'Files: src/egg*' pattern (and
+    accompanying license text) for unused files that were previously
+    dropped upstream
+
+ -- Amin Bandali <bandali@ubuntu.com>  Thu, 21 Mar 2024 15:49:58 -0400
+
+file-roller (43.1-1) unstable; urgency=medium
+
+  * New upstream release
+    - Bugfixes:
+      + Fixed deb package support. (Bastien Nocera)
+        (https://gitlab.gnome.org/GNOME/file-roller/-/issues/14)
+      + Fixed wrong filename when opening a files on Google Drive.
+        (Frank Dana)
+        (https://gitlab.gnome.org/GNOME/file-roller/-/issues/212)
+      + Updated README. (Jan Tojnar)
+      + Fixed flapak build. (David Hewitt) (Jan Tojnar)
+        (https://gitlab.gnome.org/GNOME/file-roller/-/merge_requests/113)
+  * debian/upstream/metadata: Add
+  * Stop using debian/control.in
+  * debian/control: Update Standards-Version to 4.6.2,
+    no changes needed
+
+ -- Amin Bandali <bandali@ubuntu.com>  Fri, 15 Dec 2023 15:10:42 -0500
 
 file-roller (43.0-1) unstable; urgency=medium
 

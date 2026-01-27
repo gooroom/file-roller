@@ -6,6 +6,9 @@ export DEB_LDFLAGS_MAINT_APPEND = -Wl,-O1 -Wl,-z,defs
 %:
 	dh $@
 
+override_dh_gnome_clean:
+	# Skip dh_gnome_clean due to issues in build environment
+
 override_dh_auto_configure:
 	dh_auto_configure -- -Duse_native_appchooser=false
 
@@ -17,9 +20,9 @@ override_dh_gencontrol:
 ifeq ($(shell dpkg-vendor --query vendor),Ubuntu)
 	dh_gencontrol -- \
 		-Vzip:Depends='unzip, zip' \
-		-Vzip:Suggests='p7zip-full'
+		-Vzip:Suggests='7zip'
 else
 	dh_gencontrol -- \
-		-Vzip:Depends='p7zip-full' \
+		-Vzip:Depends='7zip' \
 		-Vzip:Suggests='unzip, zip'
 endif
