@@ -30,31 +30,41 @@
 
 
 static void
+new_archive_get_file_cb (FrNewArchiveDialog *dialog,
+			 GFile              *file,
+			 const char         *mime_type,
+			 gpointer            user_data)
+{
+	FrWindow *window = user_data;
+
+	if (file == NULL)
+		return;
+
+	fr_window_set_password (window, fr_new_archive_dialog_get_password (FR_NEW_ARCHIVE_DIALOG (dialog)));
+	fr_window_set_encrypt_header (window, fr_new_archive_dialog_get_encrypt_header (FR_NEW_ARCHIVE_DIALOG (dialog)));
+	fr_window_set_volume_size (window, fr_new_archive_dialog_get_volume_size (FR_NEW_ARCHIVE_DIALOG (dialog)));
+	fr_window_create_archive_and_continue (window, file, mime_type, NULL);
+
+	gtk_window_destroy (GTK_WINDOW (dialog));
+}
+
+
+static void
 dialog_response_cb (GtkDialog *dialog,
 		    int        response_id,
 		    gpointer   user_data)
 {
 	FrWindow *window = user_data;
 
-	if (response_id == GTK_RESPONSE_OK) {
-		GFile      *file;
-		const char *mime_type;
-
-		file = fr_new_archive_dialog_get_file (FR_NEW_ARCHIVE_DIALOG (dialog), &mime_type);
-		if (file == NULL)
-			return;
-
-		fr_window_set_password (window, fr_new_archive_dialog_get_password (FR_NEW_ARCHIVE_DIALOG (dialog)));
-		fr_window_set_encrypt_header (window, fr_new_archive_dialog_get_encrypt_header (FR_NEW_ARCHIVE_DIALOG (dialog)));
-		fr_window_set_volume_size (window, fr_new_archive_dialog_get_volume_size (FR_NEW_ARCHIVE_DIALOG (dialog)));
-		fr_window_create_archive_and_continue (window, file, mime_type, NULL);
-
-		g_object_unref (file);
-	}
-	else
+	if (response_id != GTK_RESPONSE_OK) {
 		fr_window_batch_stop (window);
+		gtk_window_destroy (GTK_WINDOW (dialog));
+		return;
+	}
 
-	gtk_widget_destroy (GTK_WIDGET (dialog));
+	fr_new_archive_dialog_get_file (FR_NEW_ARCHIVE_DIALOG (dialog),
+					new_archive_get_file_cb,
+					user_data);
 }
 
 
@@ -66,6 +76,7 @@ dlg_batch_add_files (FrWindow *window,
 	GFile     *parent;
 	char      *filename;
 	GtkWidget *dialog;
+	FrNewArchiveAction action;
 
 	g_return_if_fail (file_list != NULL);
 
@@ -85,9 +96,20 @@ dlg_batch_add_files (FrWindow *window,
 		parent = g_object_ref (_g_file_get_home ());
 	}
 
+	// get the action type
+	action = FR_NEW_ARCHIVE_ACTION_NEW_MANY_FILES;
+	if (file_list->next == NULL) {
+		// only one file in the list check if that is a directory
+		GFileType type = g_file_query_file_type(G_FILE(file_list->data), G_FILE_QUERY_INFO_NONE, NULL);
+		if(G_FILE_TYPE_DIRECTORY != type) {
+			// there is only one file in the list and it is not a directory, so we can compress it as single file
+			action = FR_NEW_ARCHIVE_ACTION_NEW_SINGLE_FILE;
+		}
+	}
+
 	dialog = fr_new_archive_dialog_new (_("Compress"),
 					    NULL,
-					    ((file_list->next == NULL) ? FR_NEW_ARCHIVE_ACTION_NEW_SINGLE_FILE : FR_NEW_ARCHIVE_ACTION_NEW_MANY_FILES),
+					    action,
 					    parent,
 					    filename,
 					    NULL);
@@ -98,7 +120,7 @@ dlg_batch_add_files (FrWindow *window,
 			  G_CALLBACK (dialog_response_cb),
 			  window);
 
-	gtk_window_present (GTK_WINDOW (dialog));
+	fr_new_archive_dialog_show_options (FR_NEW_ARCHIVE_DIALOG (dialog));
 
 	g_object_unref (parent);
 	g_free (filename);

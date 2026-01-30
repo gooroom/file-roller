@@ -5,17 +5,17 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: file-roller help HEAD\n"
-"POT-Creation-Date: 2021-04-04 07:24+0000\n"
-"PO-Revision-Date: 2021-08-05 09:37+0300\n"
-"Last-Translator: Alexey Rubtsov <rushills@gmail.com>\n"
+"POT-Creation-Date: 2023-05-19 12:21+0000\n"
+"PO-Revision-Date: 2023-05-23 00:03+1000\n"
+"Last-Translator: Ser82-png <asvmail.as@gmail.com>\n"
 "Language-Team: русский <gnome-cyr@gnome.org>\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n"
-"%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: Poedit 3.0\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"X-Generator: Poedit 3.0.1\n"
 
 #. Put one translator per line, in the form NAME <EMAIL>, YEAR1, YEAR2
 msgctxt "_"
@@ -24,7 +24,8 @@ msgstr ""
 "Юрий Мясоедов <omerta13@yandex.ru>, 2011\n"
 "Алексей Кабанов <ak099@mail.ru>, 2012\n"
 "Станислав Соловей <whats_up@tut.by>, 2012\n"
-"Alexey Rubtsov <rushills@gmail.com>, 2021"
+"Alexey Rubtsov <rushills@gmail.com>, 2021\n"
+"Aleksandr Melman <alexmelman88@gmail.com>, 2022"
 
 #. (itstool) path: credit/name
 #: C/archive-create.page:16 C/archive-edit.page:17 C/archive-extract.page:19
@@ -59,10 +60,9 @@ msgstr "Создать новый архив"
 #. (itstool) path: page/p
 #: C/archive-create.page:31
 msgid ""
-"Create a new archive with <app>Archive Manager</app> by following these "
-"steps:"
+"Create a new archive with <app>File Roller</app> by following these steps:"
 msgstr ""
-"Чтобы создать новый архив с помощью <app>Менеджера архивов</app>, выполните "
+"Чтобы создать новый архив с помощью <app>File Roller</app>, выполните "
 "следующее:"
 
 #. (itstool) path: item/p
@@ -71,8 +71,8 @@ msgid ""
 "Press the menu button in the top-right corner of the window and select <gui "
 "style=\"menuitem\">New Archive</gui>."
 msgstr ""
-"Нажмите кнопку меню в правом верхнем углу окна и выберите пункт <gui style="
-"\"menuitem\">Новый архив</gui>."
+"Нажмите кнопку меню в правом верхнем углу окна и выберите пункт <gui "
+"style=\"menuitem\">Новый архив</gui>."
 
 #. (itstool) path: item/p
 #: C/archive-create.page:40
@@ -151,13 +151,13 @@ msgstr "Изменение архива"
 #. (itstool) path: page/p
 #: C/archive-edit.page:32
 msgid ""
-"With <app>Archive Manager</app> you can edit an existing archive by adding "
-"new files, removing unwanted ones or by renaming them. You can work with "
-"folders in the same way as with files."
+"With <app>File Roller</app> you can edit an existing archive by adding new "
+"files, removing unwanted ones or by renaming them. You can work with folders "
+"in the same way as with files."
 msgstr ""
-"С помощью <app>Менеджера архивов</app> можно изменить существующий архив, "
-"добавив в него новые файлы, удалив ненужные или изменив их имена. С папками "
-"можно выполнять те же действия, что и с файлами."
+"С помощью <app>File Roller</app> можно изменить существующий архив, добавив "
+"в него новые файлы, удалив ненужные или изменив их имена. С папками можно "
+"выполнять те же действия, что и с файлами."
 
 #. (itstool) path: item/title
 #: C/archive-edit.page:38
@@ -184,8 +184,8 @@ msgid ""
 "Right-click on the file and choose <gui style=\"menuitem\">Delete</gui>, or "
 "press <key>Delete</key>."
 msgstr ""
-"Щелкните правой кнопкой мыши на файле и выберите <gui style=\"menuitem"
-"\">Удалить</gui> или нажмите клавишу <key>Delete</key>."
+"Щелкните правой кнопкой мыши на файле и выберите <gui "
+"style=\"menuitem\">Удалить</gui> или нажмите клавишу <key>Delete</key>."
 
 #. (itstool) path: item/title
 #: C/archive-edit.page:48
@@ -199,29 +199,29 @@ msgid ""
 "press <key>F2</key>. Enter the new file name into the dialog which has "
 "opened and confirm the new name."
 msgstr ""
-"Щёлкните правой кнопкой мыши на файле и выберите <gui style=\"menuitem"
-"\">Переименовать…</gui> или нажмите <key>F2</key>. Введите новое имя файла в "
-"открывшемся диалоговом окне и подтвердите его."
+"Щёлкните правой кнопкой мыши на файле и выберите <gui "
+"style=\"menuitem\">Переименовать…</gui> или нажмите <key>F2</key>. Введите "
+"новое имя файла в открывшемся диалоговом окне и подтвердите его."
 
 #. (itstool) path: info/desc
 #: C/archive-extract.page:29
 msgid "Extract files or folders from your archive."
-msgstr "Распаковка файлов или папок из архива."
+msgstr "Извлечение файлов или папок из архива."
 
 #. (itstool) path: page/title
 #. (itstool) path: td/p
 #: C/archive-extract.page:32 C/keyboard-shortcuts.page:41
 msgid "Extract an archive"
-msgstr "Распаковка архива"
+msgstr "Извлечение архива"
 
 #. (itstool) path: page/p
 #: C/archive-extract.page:34
 msgid ""
-"Extract files from an archive using <app>Archive Manager</app> by following "
+"Extract files from an archive using <app>File Roller</app> by following "
 "these steps:"
 msgstr ""
-"Чтобы распаковать файлы из архива с помощью <app>Менеджера архивов</app>, "
-"выполните следующее:"
+"Чтобы извлечь файлы из архива с помощью <app>File Roller</app>, выполните "
+"следующее:"
 
 #. (itstool) path: item/p
 #: C/archive-extract.page:39
@@ -231,7 +231,7 @@ msgstr "<link xref=\"archive-open\">Откройте</link> архив."
 #. (itstool) path: item/p
 #: C/archive-extract.page:42
 msgid "Click <gui style=\"button\">Extract</gui>."
-msgstr "Нажмите кнопку <gui style=\"button\">Распаковать</gui>."
+msgstr "Нажмите кнопку <gui style=\"button\">Извлечь</gui>."
 
 #. (itstool) path: item/p
 #: C/archive-extract.page:45
@@ -241,16 +241,15 @@ msgid ""
 "advanced-options\">advanced options for extracting archives</link> for more "
 "extraction options."
 msgstr ""
-"В окне выбора файлов выберите место, куда будет распакован архив. Это будет "
-"папка назначения. <link xref=\"archive-extract-advanced-options"
-"\">Дополнительные параметры распаковки архивов</link> см. в разделе <link "
-"xref=\"archive-extract-advanced-options\">Дополнительные параметры "
-"распаковки архивов</link>."
+"Выберите, куда вы хотите извлечь архив, в окне выбора файлов. Это будет "
+"папка назначения. Смотрите <link xref=\"archive-extract-advanced-"
+"options\">дополнительные параметры извлечения архивов</link> для получения "
+"дополнительных параметров извлечения."
 
 #. (itstool) path: item/p
 #: C/archive-extract.page:51
 msgid "Click <gui>Extract</gui>."
-msgstr "Нажмите кнопку <gui>Распаковать</gui>."
+msgstr "Нажмите кнопку <gui>Извлечь</gui>."
 
 #. (itstool) path: item/p
 #: C/archive-extract.page:54
@@ -269,7 +268,7 @@ msgid ""
 "extraction completes successfully, you will be asked whether you want to:"
 msgstr ""
 "Приложение будет показывать в новом диалоговом окне индикатор прогресса. "
-"Если распаковка завершилась успешно, появится вопрос о том, что нужно делать "
+"Если извлечение завершилось успешно, появится вопрос о том, что нужно делать "
 "дальше:"
 
 #. (itstool) path: item/p
@@ -289,25 +288,25 @@ msgstr "<gui>Закрыть</gui> диалог."
 #. (itstool) path: info/desc
 #: C/archive-extract-advanced-options.page:26
 msgid "Specify your preferences for archive extraction."
-msgstr "Указать дополнительные параметры распаковки архивов."
+msgstr "Указать дополнительные параметры извлечения архивов."
 
 #. (itstool) path: page/title
 #: C/archive-extract-advanced-options.page:29
 msgid "Advanced options for archive extracting"
-msgstr "Дополнительные параметры распаковки архивов"
+msgstr "Дополнительные параметры извлечения архивов"
 
 #. (itstool) path: page/p
 #: C/archive-extract-advanced-options.page:31
 msgid ""
-"<app>Archive Manager</app> offers different options for <link xref=\"archive-"
+"<app>File Roller</app> offers different options for <link xref=\"archive-"
 "extract\">extracting an archive</link>. You can see these options in the "
 "<gui>Extract</gui> dialog. At the bottom of this dialog, you can decide if "
 "you want to extract:"
 msgstr ""
-"<app>Менеджер архивов</app> предлагает различные опции для <link xref="
-"\"archive-extract\">извлечения архива</link>. Вы можете увидеть эти опции в "
-"диалоговом окне <gui>Распаковать</gui>. В нижней части этого диалога вы "
-"можете решить, хотите ли вы извлекать архив:"
+"<app>File Roller</app> предлагает различные варианты <link xref=\"archive-"
+"extract\">извлечения архива</link>. Вы можете увидеть их в диалоговом окне "
+"<gui>Извлечь</gui>. В нижней части этого диалогового окна вы можете решить, "
+"хотите ли вы извлекать архив:"
 
 #. (itstool) path: item/title
 #: C/archive-extract-advanced-options.page:38
@@ -317,7 +316,7 @@ msgstr "<gui>Все файлы</gui>"
 #. (itstool) path: item/p
 #: C/archive-extract-advanced-options.page:39
 msgid "All the files and folders in the archive will be extracted."
-msgstr "Будут извлечены все файлы и папки, хранящиеся в архиве."
+msgstr "Будут извлечены все файлы и папки в архиве."
 
 #. (itstool) path: item/title
 #: C/archive-extract-advanced-options.page:42
@@ -326,8 +325,8 @@ msgstr "<gui>Выделенные файлы</gui>"
 
 #. (itstool) path: item/p
 #: C/archive-extract-advanced-options.page:43
-msgid "<app>Archive Manager</app> extracts only the selected files."
-msgstr "<app>Менеджер архивов</app> извлечёт только выделенные файлы."
+msgid "<app>File Roller</app> extracts only the selected files."
+msgstr "<app>File Roller</app> извлечёт только выделенные файлы."
 
 #. (itstool) path: note/p
 #: C/archive-extract-advanced-options.page:45
@@ -336,7 +335,7 @@ msgid ""
 "style=\"button\">Extract</gui>. Do this by clicking on the file name. Use "
 "<key>Ctrl</key> and <key>Shift</key> keys, to select more than one file."
 msgstr ""
-"Прежде чем нажать кнопку <gui style=\"button\">Распаковать</gui>, необходимо "
+"Прежде чем нажать кнопку <gui style=\"button\">Извлечь</gui>, необходимо "
 "выбрать файлы, которые вы хотите извлечь. Сделайте это, щелкнув по имени "
 "файла. Используйте клавиши <key>Ctrl</key> и <key>Shift</key>, чтобы выбрать "
 "несколько файлов."
@@ -418,13 +417,13 @@ msgstr "Открытие архива"
 #. (itstool) path: page/p
 #: C/archive-open.page:31
 msgid ""
-"You can open an existing archive with <app>Archive Manager</app> by pressing "
-"the menu button in the top-right corner of the window and selecting <gui "
+"You can open an existing archive with <app>File Roller</app> by pressing the "
+"menu button in the top-right corner of the window and selecting <gui "
 "style=\"menuitem\">Open…</gui>. Alternatively, press <keyseq><key>Ctrl</"
 "key><key>O</key></keyseq>."
 msgstr ""
-"Вы можете открыть существующий архив с помощью приложения <app>Менеджер "
-"архивов</app>, нажав кнопку меню в правом верхнем углу окна и выбрав <gui "
+"Вы можете открыть существующий архив с помощью приложения <app>File Roller</"
+"app>, нажав кнопку меню в правом верхнем углу окна и выбрав <gui "
 "style=\"menuitem\">Открыть…</gui>. В качестве альтернативы нажмите "
 "<keyseq><key>Ctrl</key><key>O</key></keyseq>."
 
@@ -448,7 +447,7 @@ msgstr "Creative Commons Share Alike 3.0"
 #. (itstool) path: info/desc
 #: C/archive-view.page:25
 msgid "View an existing archive and its content."
-msgstr "Просмотреть существующий архив и его содержиме."
+msgstr "Просмотреть существующий архив и его содержимое."
 
 #. (itstool) path: page/title
 #: C/archive-view.page:28
@@ -469,14 +468,14 @@ msgstr "Просмотр всех файлов"
 #: C/archive-view.page:35
 msgid ""
 "Press the menu button in the top-right corner of the window and select <gui "
-"style=\"menuitem\">View All Files</gui>. <app>Archive Manager</app> will "
-"list all files inside the archive. You will see their names, sizes, types, "
-"dates of the last modification and locations."
+"style=\"menuitem\">View All Files</gui>. <app>File Roller</app> will list "
+"all files inside the archive. You will see their names, sizes, types, dates "
+"of the last modification and locations."
 msgstr ""
-"Нажмите кнопку меню в правом верхнем углу окна и выберите пункт <gui style="
-"\"menuitem\">Показывать все файлы</gui>. <app>Менеджер архивов</app> выведет "
-"список всех файлов внутри архива. Вы увидите их имена, размеры, типы, даты "
-"последнего изменения и местоположение."
+"Нажмите кнопку меню в правом верхнем углу окна и выберите пункт <gui "
+"style=\"menuitem\">Показывать все файлы</gui>. <app>File Roller</app> "
+"выведет список всех файлов внутри архива. Вы увидите их имена, размеры, "
+"типы, даты последнего изменения и местоположение."
 
 #. (itstool) path: note/p
 #: C/archive-view.page:41
@@ -498,12 +497,12 @@ msgstr "Просмотр в виде папки"
 #: C/archive-view.page:48
 msgid ""
 "This view displays the classic directory structure. To use this, press the "
-"menu button in the top-right corner of the window and select <gui style="
-"\"menuitem\">View as a Folder</gui>."
+"menu button in the top-right corner of the window and select <gui "
+"style=\"menuitem\">View as a Folder</gui>."
 msgstr ""
 "Этот вид отображает классическую структуру каталогов. Чтобы использовать "
-"его, нажмите кнопку меню в правом верхнем углу окна и выберите <gui style="
-"\"menuitem\">Показать текущую папку</gui>."
+"его, нажмите кнопку меню в правом верхнем углу окна и выберите <gui "
+"style=\"menuitem\">Показать текущую папку</gui>."
 
 #. (itstool) path: note/p
 #: C/archive-view.page:52
@@ -527,13 +526,13 @@ msgstr "Открытие файлов в архиве"
 #: C/archive-view.page:64
 msgid ""
 "Open files which are in your archive by double-clicking on the file name, or "
-"by right-clicking on the file name and selecting <gui style=\"menuitem"
-"\">Open</gui>. <app>Archive Manager</app> will open the file with the "
-"default application for that file type."
+"by right-clicking on the file name and selecting <gui "
+"style=\"menuitem\">Open</gui>. <app>File Roller</app> will open the file "
+"with the default application for that file type."
 msgstr ""
 "Открывайте файлы, находящиеся в вашем архиве, двойным щелчком по имени файла "
-"или щелчком правой кнопкой мыши по имени файла и выбором пункта <gui style="
-"\"menuitem\">Открыть</gui>. <app>Менеджер паролей</app> откроет файл с "
+"или щелчком правой кнопкой мыши по имени файла и выбором пункта <gui "
+"style=\"menuitem\">Открыть</gui>. <app>File Roller</app> откроет файл с "
 "помощью приложения по умолчанию для данного типа файлов."
 
 #. (itstool) path: note/p
@@ -549,34 +548,34 @@ msgstr "Щёлкните правой кнопкой мыши по файлу."
 #. (itstool) path: item/p
 #: C/archive-view.page:76
 msgid "Click <gui style=\"menuitem\">Open With…</gui>."
-msgstr "Нажмите <gui style=\"menuitem\">Открыть с помощью…</gui>"
+msgstr "Нажмите <gui style=\"menuitem\">Открыть с помощью…</gui>."
 
 #. (itstool) path: item/p
 #: C/archive-view.page:79
 msgid ""
-"Select the application that you want to use and click <gui style=\"menuitem"
-"\">Select</gui>."
+"Select the application that you want to use and click <gui "
+"style=\"menuitem\">Select</gui>."
 msgstr ""
-"Выберите приложение, которое вы хотите использовать, и нажмите <gui style="
-"\"menuitem\">Выбрать</gui>."
+"Выберите приложение, которое вы хотите использовать, и нажмите <gui "
+"style=\"menuitem\">Выбрать</gui>."
 
 #. (itstool) path: info/title
 #: C/index.page:7
 msgctxt "link:trail"
-msgid "Archive Manager"
-msgstr "Менеджер архивов"
+msgid "File Roller"
+msgstr "File Roller"
 
 #. (itstool) path: info/title
 #: C/index.page:8
 msgctxt "link"
-msgid "Archive Manager Help"
-msgstr "Справка по менеджеру архивов"
+msgid "File Roller Help"
+msgstr "Справка File Roller"
 
 #. (itstool) path: info/title
 #: C/index.page:9
 msgctxt "text"
-msgid "Archive Manager Help"
-msgstr "Справка по менеджеру архивов"
+msgid "File Roller Help"
+msgstr "Справка File Roller"
 
 #. (itstool) path: info/desc
 #: C/index.page:25
@@ -585,8 +584,9 @@ msgstr "Научитесь использовать и управлять сжа
 
 #. (itstool) path: page/title
 #: C/index.page:29
-msgid "<_:media-1/> Archive Manager"
-msgstr "<_:media-1/> Менеджер архивов"
+#| msgid "<_:media-1/> Archive Manager"
+msgid "<_:media-1/> File Roller"
+msgstr "<_:media-1/> File Roller"
 
 #. (itstool) path: section/title
 #: C/index.page:36
@@ -605,8 +605,8 @@ msgstr "Решение проблем"
 
 #. (itstool) path: info/desc
 #: C/introduction.page:26
-msgid "Introduction to the GNOME <app>Archive Manager</app>."
-msgstr "Введение в <app>Менеджер архивов</app> GNOME."
+msgid "Introduction to the GNOME <app>File Roller</app>."
+msgstr "Введение в <app>File Roller</app> GNOME."
 
 #. (itstool) path: page/title
 #: C/introduction.page:29
@@ -616,15 +616,15 @@ msgstr "Введение"
 #. (itstool) path: page/p
 #: C/introduction.page:31
 msgid ""
-"<app>Archive Manager</app> is an application for managing archive files, for "
+"<app>File Roller</app> is an application for managing archive files, for "
 "example, <file>.zip</file> or <file>.tar</file> files; it is designed to be "
-"easy to use. <app>Archive Manager</app> provides all the tools that are "
+"easy to use. <app>File Roller</app> provides all the tools that are "
 "necessary for creating, modifying and extracting archives."
 msgstr ""
-"<app>Менеджер архивов</app> — это простое приложение для управления "
-"архивными файлами, например, <file>.zip</file> или <file>.tar</file>. "
-"<app>Менеджер архивов</app> предоставляет все необходимые инструменты для "
-"создания, изменения архивов, а также извлечения из них данных."
+"<app>File Roller</app> — это простое приложение для управления архивными "
+"файлами, например, <file>.zip</file> или <file>.tar</file>. <app>File "
+"Roller</app> предоставляет все необходимые инструменты для создания, "
+"изменения архивов, а также извлечения из них данных."
 
 #. (itstool) path: note/p
 #: C/introduction.page:37
@@ -640,8 +640,8 @@ msgstr ""
 
 #. (itstool) path: page/p
 #: C/introduction.page:43
-msgid "With <app>Archive Manager</app> you can:"
-msgstr "С помощью <app>Менеджера архивов</app> можно:"
+msgid "With <app>File Roller</app> you can:"
+msgstr "С помощью <app>File Roller</app> можно:"
 
 #. (itstool) path: item/p
 #: C/introduction.page:45
@@ -680,8 +680,8 @@ msgstr "Эта работа распространяется под лиценз
 
 #. (itstool) path: info/desc
 #: C/keyboard-shortcuts.page:23
-msgid "The list of shortcuts in <app>Archive Manager</app>."
-msgstr "Список комбинаций клавиш в <app>Менеджере архивов</app>."
+msgid "The list of shortcuts in <app>File Roller</app>."
+msgstr "Список комбинаций клавиш в <app>File Roller</app>."
 
 #. (itstool) path: page/title
 #: C/keyboard-shortcuts.page:26
@@ -692,11 +692,11 @@ msgstr "Комбинации клавиш"
 #: C/keyboard-shortcuts.page:28
 msgid ""
 "Using keyboard shortcuts can help speed up work-flow. In the table below is "
-"a list of shortcuts which can be used in <app>Archive Manager</app>."
+"a list of shortcuts which can be used in <app>File Roller</app>."
 msgstr ""
 "Использование комбинаций клавиш может помочь ускорить работу. В таблице ниже "
-"приведён список комбинаций клавиш, который можно использовать в "
-"<app>Менеджере архивов</app>."
+"приведён список комбинаций клавиш, которые можно использовать в <app>File "
+"Roller</app>."
 
 #. (itstool) path: td/p
 #: C/keyboard-shortcuts.page:33
@@ -893,8 +893,8 @@ msgstr "Защита паролем"
 msgid ""
 "You can encrypt an archive with a password so that only you and those with "
 "whom you choose to share the password are able to access it. Note that the "
-"password can still be guessed, so for highest security, use a <link href="
-"\"help:gnome-help/user-goodpassword\">good password</link>."
+"password can still be guessed, so for highest security, use a <link "
+"href=\"help:gnome-help/user-goodpassword\">good password</link>."
 msgstr ""
 "Вы можете зашифровать архив паролем, чтобы только вы и те, с кем вы решили "
 "поделиться паролем, могли получить к нему доступ. Обратите внимание, что "
@@ -905,11 +905,11 @@ msgstr ""
 #. (itstool) path: note/p
 #: C/password-protection.page:38
 msgid ""
-"<app>Archive Manager</app> allows you to encrypt an archive with a password "
-"only in specific circumstances."
+"<app>File Roller</app> allows you to encrypt an archive with a password only "
+"in specific circumstances."
 msgstr ""
-"<app>Менеджер архивов</app> позволяет зашифровать архив с использованием "
-"пароля лишь в определённых случаях."
+"<app>File Roller</app> позволяет зашифровать архив с использованием пароля "
+"лишь в определённых случаях."
 
 #. (itstool) path: page/p
 #: C/password-protection.page:42
@@ -939,11 +939,11 @@ msgstr "Введите пароль в поле <gui style=\"input\">Парол�
 #. (itstool) path: note/p
 #: C/password-protection.page:55
 msgid ""
-"If you want to encrypt the list of files tick <gui style=\"checkbox"
-"\">Encrypt the file list too</gui>."
+"If you want to encrypt the list of files tick <gui "
+"style=\"checkbox\">Encrypt the file list too</gui>."
 msgstr ""
-"Если вы хотите зашифровать список файлов, поставьте галочку <gui style="
-"\"checkbox\">Также зашифровать список файлов</gui>."
+"Если вы хотите зашифровать список файлов, поставьте галочку <gui "
+"style=\"checkbox\">Также зашифровать список файлов</gui>."
 
 #. (itstool) path: note/p
 #: C/password-protection.page:59
@@ -979,8 +979,8 @@ msgid ""
 "Press the menu button in the top-right corner of the window and select <gui "
 "style=\"menuitem\">Password…</gui>."
 msgstr ""
-"Нажмите кнопку меню в правом верхнем углу окна и выберите <gui style="
-"\"menuitem\">Пароль…</gui>."
+"Нажмите кнопку меню в правом верхнем углу окна и выберите <gui "
+"style=\"menuitem\">Пароль…</gui>."
 
 #. (itstool) path: item/p
 #: C/password-protection.page:80
@@ -990,11 +990,11 @@ msgstr "Введите пароль."
 #. (itstool) path: note/p
 #: C/password-protection.page:82
 msgid ""
-"If you want to encrypt the list of files tick <gui style=\"checkbox"
-"\">Encrypt the file list</gui>."
+"If you want to encrypt the list of files tick <gui "
+"style=\"checkbox\">Encrypt the file list</gui>."
 msgstr ""
-"Если вы хотите зашифровать список файлов, установите флажок <gui style="
-"\"checkbox\">Зашифровать список файлов</gui>."
+"Если вы хотите зашифровать список файлов, установите флажок <gui "
+"style=\"checkbox\">Зашифровать список файлов</gui>."
 
 #. (itstool) path: item/p
 #: C/password-protection.page:87
@@ -1004,18 +1004,16 @@ msgstr "Нажмите <gui style=\"button\">Сохранить</gui>, чтоб�
 #. (itstool) path: note/p
 #: C/password-protection.page:89
 msgid ""
-"<app>Archive Manager</app> will encrypt only new files which will be added "
-"to the archive!"
+"<app>File Roller</app> will encrypt only new files which will be added to "
+"the archive!"
 msgstr ""
-"<app>Менеджер архивов</app> зашифрует только новые файлы, которые будут "
-"добавлены в архив!"
+"<app>File Roller</app> зашифрует только новые файлы, которые будут добавлены "
+"в архив!"
 
 #. (itstool) path: info/desc
 #: C/supported-formats.page:25
-msgid ""
-"<app>Archive Manager</app> works with a number of different file formats."
-msgstr ""
-"<app>Менеджер архивов</app> может использовать различные форматы файлов."
+msgid "<app>File Roller</app> works with a number of different file formats."
+msgstr "<app>File Roller</app> может использовать различные форматы файлов."
 
 #. (itstool) path: page/title
 #: C/supported-formats.page:28
@@ -1024,8 +1022,8 @@ msgstr "Поддерживаемые форматы файлов"
 
 #. (itstool) path: page/p
 #: C/supported-formats.page:30
-msgid "File formats that are supported by <app>Archive Manager</app> include:"
-msgstr "Форматы, поддерживаемые <app>Менеджером архивов</app>:"
+msgid "File formats that are supported by <app>File Roller</app> include:"
+msgstr "Форматы, поддерживаемые <app>File Roller</app>:"
 
 #. (itstool) path: item/p
 #: C/supported-formats.page:33
@@ -1120,11 +1118,10 @@ msgstr "Сжатый архив ZOO (<file>.zoo</file>)"
 #. (itstool) path: note/p
 #: C/supported-formats.page:64
 msgid ""
-"For some file formats, <app>Archive Manager</app> may require additional "
-"plugins."
+"For some file formats, <app>File Roller</app> may require additional plugins."
 msgstr ""
-"Для некоторых форматов файлов <app>Менеджеру архивов</app> могут "
-"потребоваться дополнительные модули."
+"Для некоторых форматов файлов <app>File Roller</app> могут потребоваться "
+"дополнительные модули."
 
 #. (itstool) path: info/desc
 #: C/test-integrity.page:25
@@ -1139,12 +1136,12 @@ msgstr "Проверка целостности"
 #. (itstool) path: page/p
 #: C/test-integrity.page:30
 msgid ""
-"<app>Archive Manager</app> allows you to check whether the compressed data "
-"in an archive contains any errors. Do this by pressing the menu button in "
-"the top-right corner of the window and select <gui style=\"menuitem\">Test "
+"<app>File Roller</app> allows you to check whether the compressed data in an "
+"archive contains any errors. Do this by pressing the menu button in the top-"
+"right corner of the window and select <gui style=\"menuitem\">Test "
 "Integrity</gui>."
 msgstr ""
-"<app>Менеджер архивов</app> позволяет проверить, содержат ли сжатые данные в "
+"<app>File Roller</app> позволяет проверить, содержат ли сжатые данные в "
 "архиве какие-либо ошибки. Для этого нажмите кнопку меню в правом верхнем "
 "углу окна и выберите пункт <gui style=\"menuitem\">Проверить целостность</"
 "gui>."
@@ -1177,12 +1174,12 @@ msgstr "Проблема с открытием архива"
 #. (itstool) path: page/p
 #: C/troubleshooting-archive-open.page:32
 msgid ""
-"If you cannot open an existing archive with <app>Archive Manager</app>, "
-"check the format of your file. Some types of archive may require additional "
+"If you cannot open an existing archive with <app>File Roller</app>, check "
+"the format of your file. Some types of archive may require additional "
 "plugins; the installation process for these varies between different "
 "distributions."
 msgstr ""
-"Если не удаётся открыть существующий архив в <app>Менеджере архивов</app>, "
+"Если не удаётся открыть существующий архив в <app>File Roller</app>, "
 "проверьте формат файла. Для некоторых типов архивов могут потребоваться "
 "дополнительные модули, процесс установки которых может отличаться в "
 "различных дистрибутивах."
@@ -1190,15 +1187,15 @@ msgstr ""
 #. (itstool) path: note/p
 #: C/troubleshooting-archive-open.page:38
 msgid ""
-"If <app>Archive Manager</app> cannot open a recently used archive, it may be "
+"If <app>File Roller</app> cannot open a recently used archive, it may be "
 "that the location of this archive file has changed. See the help page about "
 "<link xref=\"archive-open\">opening an archive</link> for further "
 "information."
 msgstr ""
-"Если <app>Менеджер архивов</app> не может открыть недавно использовавшийся "
-"архив, возможно, причина в том, что изменилось местоположение этого архива. "
-"Для получения дополнительной информации см. <link xref=\"archive-open"
-"\">открытие архива</link>."
+"Если <app>File Roller</app> не может открыть недавно использовавшийся архив, "
+"возможно, причина в том, что изменилось местоположение этого архива. Для "
+"получения дополнительной информации см. <link xref=\"archive-open\">открытие "
+"архива</link>."
 
 #. (itstool) path: info/desc
 #: C/troubleshooting-password.page:26
@@ -1213,15 +1210,27 @@ msgstr "Проблема с установкой пароля"
 #. (itstool) path: page/p
 #: C/troubleshooting-password.page:32
 msgid ""
-"<app>Archive Manager</app> does not add password protection for an existing "
+"<app>File Roller</app> does not add password protection for an existing "
 "archive. While working with such an archive, you can only set a password for "
 "newly added files. To do this, follow instructions on <link xref=\"password-"
 "protection\">Password protection</link> page."
 msgstr ""
-"<app>Менеджер архивов</app> не обеспечивает защиту паролем уже существующий "
+"<app>File Roller</app> не обеспечивает защиту паролем уже существующий "
 "архив. При работе с такими архивами можно лишь задать пароль для вновь "
 "добавляемых файлов. Чтобы сделать это, следуйте инструкциям на странице "
 "<link xref=\"password-protection\">защита паролем</link>."
+
+#~ msgctxt "link:trail"
+#~ msgid "Archive Manager"
+#~ msgstr "Менеджер архивов"
+
+#~ msgctxt "link"
+#~ msgid "Archive Manager Help"
+#~ msgstr "Справка по менеджеру архивов"
+
+#~ msgctxt "text"
+#~ msgid "Archive Manager Help"
+#~ msgstr "Справка по менеджеру архивов"
 
 #~ msgid ""
 #~ "Click the <gui>Create a new archive</gui> toolbar button, or click "
@@ -1229,8 +1238,8 @@ msgstr ""
 #~ "gui></guiseq>."
 #~ msgstr ""
 #~ "Нажмите кнопку панели инструментов <gui>Создать новый архив</gui> или "
-#~ "выберите <guiseq><gui style=\"menu\">Архив</gui><gui style=\"menuitem"
-#~ "\">Создать</gui></guiseq>."
+#~ "выберите <guiseq><gui style=\"menu\">Архив</gui><gui "
+#~ "style=\"menuitem\">Создать</gui></guiseq>."
 
 #~ msgid ""
 #~ "The file chooser will open: name your new archive file and choose the "
@@ -1250,20 +1259,20 @@ msgstr ""
 
 #~ msgid ""
 #~ "Add the desired files to your archive by clicking the <gui>Add files to "
-#~ "the archive</gui> toolbar button, or by clicking <guiseq><gui style=\"menu"
-#~ "\">Edit</gui> <gui style=\"menuitem\">Add files</gui></guiseq>. "
-#~ "<app>Archive Manager</app> also allows you to add whole folders by "
-#~ "clicking the <gui>Add a folder to the archive</gui> toolbar button, or "
-#~ "selecting <guiseq><gui style=\"menu\">Edit</gui> <gui style=\"menuitem"
-#~ "\">Add a folder</gui></guiseq>."
+#~ "the archive</gui> toolbar button, or by clicking <guiseq><gui "
+#~ "style=\"menu\">Edit</gui> <gui style=\"menuitem\">Add files</gui></"
+#~ "guiseq>. <app>Archive Manager</app> also allows you to add whole folders "
+#~ "by clicking the <gui>Add a folder to the archive</gui> toolbar button, or "
+#~ "selecting <guiseq><gui style=\"menu\">Edit</gui> <gui "
+#~ "style=\"menuitem\">Add a folder</gui></guiseq>."
 #~ msgstr ""
 #~ "Добавьте файлы в архив, нажав кнопку панели инструментов <gui>Добавить в "
-#~ "архив новые файлы и папки</gui> или выбрав <guiseq><gui style=\"menu"
-#~ "\">Правка</gui> <gui style=\"menuitem\">Добавить файлы</gui></guiseq>. "
-#~ "<app>Менеджер архивов</app> позволяет также добавлять целые папки. Для "
-#~ "этого нажмите кнопку панели инструментов <gui>Добавить папку в архив</"
-#~ "gui> или выберите <guiseq><gui style=\"menu\">Правка</gui> <gui style="
-#~ "\"menuitem\">Добавить папку</gui></guiseq>."
+#~ "архив новые файлы и папки</gui> или выбрав <guiseq><gui "
+#~ "style=\"menu\">Правка</gui> <gui style=\"menuitem\">Добавить файлы</gui></"
+#~ "guiseq>. <app>Менеджер архивов</app> позволяет также добавлять целые "
+#~ "папки. Для этого нажмите кнопку панели инструментов <gui>Добавить папку в "
+#~ "архив</gui> или выберите <guiseq><gui style=\"menu\">Правка</gui> <gui "
+#~ "style=\"menuitem\">Добавить папку</gui></guiseq>."
 
 #~ msgid ""
 #~ "When you add a folder to your archive, you will be offered some options:"
@@ -1283,22 +1292,22 @@ msgstr ""
 #~ msgstr "Выберите файл."
 
 #~ msgid ""
-#~ "Click <guiseq><gui style=\"menu\">Edit</gui> <gui style=\"menuitem"
-#~ "\">Delete</gui></guiseq>, or right-click on the selected file, and choose "
-#~ "<gui>Delete</gui>."
+#~ "Click <guiseq><gui style=\"menu\">Edit</gui> <gui "
+#~ "style=\"menuitem\">Delete</gui></guiseq>, or right-click on the selected "
+#~ "file, and choose <gui>Delete</gui>."
 #~ msgstr ""
-#~ "Выберите <guiseq><gui style=\"menu\">Правка</gui><gui style=\"menuitem"
-#~ "\">Удалить</gui></guiseq>, или нажмите правой кнопкой мыши по выделенному "
-#~ "файлу и выберите <gui>Удалить</gui>."
+#~ "Выберите <guiseq><gui style=\"menu\">Правка</gui><gui "
+#~ "style=\"menuitem\">Удалить</gui></guiseq>, или нажмите правой кнопкой "
+#~ "мыши по выделенному файлу и выберите <gui>Удалить</gui>."
 
 #~ msgid ""
-#~ "Click <guiseq><gui style=\"menu\">Edit</gui> <gui style=\"menuitem"
-#~ "\">Rename</gui></guiseq>, or right-click on the selected file, and choose "
-#~ "<gui>Rename</gui>."
+#~ "Click <guiseq><gui style=\"menu\">Edit</gui> <gui "
+#~ "style=\"menuitem\">Rename</gui></guiseq>, or right-click on the selected "
+#~ "file, and choose <gui>Rename</gui>."
 #~ msgstr ""
-#~ "Выберите <guiseq><gui style=\"menu\">Правка</gui><gui style=\"menuitem"
-#~ "\">Переименовать</gui></guiseq>, или нажмите правой кнопкой мыши по "
-#~ "выделенному файлу и выберите <gui>Переименовать</gui>."
+#~ "Выберите <guiseq><gui style=\"menu\">Правка</gui><gui "
+#~ "style=\"menuitem\">Переименовать</gui></guiseq>, или нажмите правой "
+#~ "кнопкой мыши по выделенному файлу и выберите <gui>Переименовать</gui>."
 
 #~ msgid "Enter the new file name into the dialog which has opened."
 #~ msgstr "Введите новое имя файла в открывшемся диалоговом окне."
@@ -1307,13 +1316,13 @@ msgstr ""
 #~ msgstr "Подтвердите действие, нажав <gui>Переименовать</gui>."
 
 #~ msgid ""
-#~ "Click <guiseq><gui style=\"menu\">Archive</gui> <gui style=\"menuitem"
-#~ "\">Extract</gui></guiseq> or click <gui>Extract</gui> in the toolbar "
-#~ "button."
+#~ "Click <guiseq><gui style=\"menu\">Archive</gui> <gui "
+#~ "style=\"menuitem\">Extract</gui></guiseq> or click <gui>Extract</gui> in "
+#~ "the toolbar button."
 #~ msgstr ""
-#~ "Выберите <guiseq><gui style=\"menu\">Архив</gui> <gui style=\"menuitem"
-#~ "\">Распаковать</gui></guiseq>, или нажмите кнопку <gui>Распаковать</gui> "
-#~ "на панели инструментов."
+#~ "Выберите <guiseq><gui style=\"menu\">Архив</gui> <gui "
+#~ "style=\"menuitem\">Распаковать</gui></guiseq>, или нажмите кнопку "
+#~ "<gui>Распаковать</gui> на панели инструментов."
 
 #~ msgid ""
 #~ "Choose where you want the archive to be extracted to in the file chooser. "
@@ -1340,14 +1349,14 @@ msgstr ""
 #~ msgstr "нажмите кнопку <guibutton>Открыть</guibutton> в панели инструментов"
 
 #~| msgid ""
-#~| "Click <guiseq><gui style=\"menu\">Archive</gui> <gui style=\"menuitem"
-#~| "\">Open…</gui></guiseq>"
+#~| "Click <guiseq><gui style=\"menu\">Archive</gui> <gui "
+#~| "style=\"menuitem\">Open…</gui></guiseq>"
 #~ msgid ""
-#~ "clicking <guiseq><gui style=\"menu\">Archive</gui> <gui style=\"menuitem"
-#~ "\">Open</gui></guiseq>"
+#~ "clicking <guiseq><gui style=\"menu\">Archive</gui> <gui "
+#~ "style=\"menuitem\">Open</gui></guiseq>"
 #~ msgstr ""
-#~ "выберите <guiseq><gui style=\"menu\">Архив</gui> <gui style=\"menuitem"
-#~ "\">Открыть</gui></guiseq>"
+#~ "выберите <guiseq><gui style=\"menu\">Архив</gui> <gui "
+#~ "style=\"menuitem\">Открыть</gui></guiseq>"
 
 #~| msgid ""
 #~| "You may also use the <gui>Open Recent</gui> option in the following ways:"
@@ -1363,20 +1372,22 @@ msgstr ""
 #~ "roller-open-recent.png\"> Open a recently used archive</media> toolbar "
 #~ "button and selecting a file"
 #~ msgstr ""
-#~ "нажмите кнопку панели инструментов <media type=\"image\" mime=\"image/png"
-#~ "\" src=\"figures/file-roller-open-recent.png\"> Открыть недавно "
+#~ "нажмите кнопку панели инструментов <media type=\"image\" mime=\"image/"
+#~ "png\" src=\"figures/file-roller-open-recent.png\"> Открыть недавно "
 #~ "использованный архив</media> и выберите файл"
 
 #~| msgid ""
-#~| "Click <guiseq><gui style=\"menu\">Archive</gui> <gui style=\"menuitem"
-#~| "\">Open Recent</gui></guiseq> to see the list of recently used archives."
+#~| "Click <guiseq><gui style=\"menu\">Archive</gui> <gui "
+#~| "style=\"menuitem\">Open Recent</gui></guiseq> to see the list of "
+#~| "recently used archives."
 #~ msgid ""
-#~ "clicking <guiseq><gui style=\"menu\">Archive</gui> <gui style=\"menuitem"
-#~ "\">Open Recent</gui></guiseq> to see the list of recently used archives"
+#~ "clicking <guiseq><gui style=\"menu\">Archive</gui> <gui "
+#~ "style=\"menuitem\">Open Recent</gui></guiseq> to see the list of recently "
+#~ "used archives"
 #~ msgstr ""
-#~ "выберите <guiseq><gui style=\"menu\">Архив</gui> <gui style=\"menuitem"
-#~ "\">Открыть недавние</gui></guiseq>, чтобы увидеть список недавно "
-#~ "использованных архивов"
+#~ "выберите <guiseq><gui style=\"menu\">Архив</gui> <gui "
+#~ "style=\"menuitem\">Открыть недавние</gui></guiseq>, чтобы увидеть список "
+#~ "недавно использованных архивов"
 
 #~| msgid ""
 #~| "If <app>File Roller</app> cannot open your recently used archive, and "
@@ -1410,14 +1421,14 @@ msgstr ""
 #~ msgstr "Снимок главного окна <app>Менеджера архивов</app>."
 
 #~| msgid ""
-#~| "Click <guiseq><gui style=\"menu\">Edit</gui> <gui style=\"menuitem"
-#~| "\">Password…</gui></guiseq>"
+#~| "Click <guiseq><gui style=\"menu\">Edit</gui> <gui "
+#~| "style=\"menuitem\">Password…</gui></guiseq>"
 #~ msgid ""
-#~ "Click <guiseq><gui style=\"menu\">Edit</gui><gui style=\"menuitem"
-#~ "\">Password</gui></guiseq>."
+#~ "Click <guiseq><gui style=\"menu\">Edit</gui><gui "
+#~ "style=\"menuitem\">Password</gui></guiseq>."
 #~ msgstr ""
-#~ "Выберите <guiseq><gui style=\"menu\">Правка</gui> <gui style=\"menuitem"
-#~ "\">Пароль</gui></guiseq>."
+#~ "Выберите <guiseq><gui style=\"menu\">Правка</gui> <gui "
+#~ "style=\"menuitem\">Пароль</gui></guiseq>."
 
 #~| msgid "Type password into the password field"
 #~ msgid "Type a password into the password field."
@@ -1627,8 +1638,9 @@ msgstr ""
 #~ "under the terms of the GNU Free Documentation License (GFDL), Version 1.1 "
 #~ "or any later version published by the Free Software Foundation with no "
 #~ "Invariant Sections, no Front-Cover Texts, and no Back-Cover Texts. You "
-#~ "can find a copy of the GFDL at this <ulink type=\"help\" url=\"ghelp:fdl"
-#~ "\">link</ulink> or in the file COPYING-DOCS distributed with this manual."
+#~ "can find a copy of the GFDL at this <ulink type=\"help\" url=\"ghelp:"
+#~ "fdl\">link</ulink> or in the file COPYING-DOCS distributed with this "
+#~ "manual."
 #~ msgstr ""
 #~ "Разрешается копировать, распространять и/или изменять этот документ на "
 #~ "условиях Свободной GNU лицензии по документации (GNU Free Documentation "
@@ -1796,11 +1808,8 @@ msgstr ""
 #~ msgstr ""
 #~ "Чтобы сообщить об ошибке или внести пожелания относительно приложения "
 #~ "<application>Менеджер архивов</application> или этого руководства, "
-#~ "следуйте указаниям на <ulink url=\"ghelp:gnome-feedback\" type=\"help"
-#~ "\">Странице обратной связи GNOME</ulink>."
-
-#~ msgid "File Roller"
-#~ msgstr "Менеджер архивов"
+#~ "следуйте указаниям на <ulink url=\"ghelp:gnome-feedback\" "
+#~ "type=\"help\">Странице обратной связи GNOME</ulink>."
 
 #~ msgid "file-roller"
 #~ msgstr "file-roller"
@@ -2267,8 +2276,8 @@ msgstr ""
 #~ msgid ""
 #~ "In <application>Archive Manager</application>, you can perform the same "
 #~ "action in several ways. For example, you can open an archive in the "
-#~ "following ways: <informaltable frame=\"all\"><tgroup cols=\"2\" colsep="
-#~ "\"1\" rowsep=\"1\"><colspec colname=\"COLSPEC0\" colwidth=\"50*\"/"
+#~ "following ways: <informaltable frame=\"all\"><tgroup cols=\"2\" "
+#~ "colsep=\"1\" rowsep=\"1\"><colspec colname=\"COLSPEC0\" colwidth=\"50*\"/"
 #~ "><colspec colname=\"COLSPEC1\" colwidth=\"50*\"/><placeholder-1/"
 #~ "><placeholder-2/></tgroup></informaltable>"
 #~ msgstr ""
@@ -2486,8 +2495,8 @@ msgstr ""
 #~ msgstr ""
 #~ "<application>Менеджер Архивов</application> также предоставляет "
 #~ "возможность распаковывать файлы из архивов, не открывая окно "
-#~ "<application>Менеджера Архивов</application>. Смотрите <xref linkend="
-#~ "\"file-roller-fmgr\"/> для более подробной информации"
+#~ "<application>Менеджера Архивов</application>. Смотрите <xref "
+#~ "linkend=\"file-roller-fmgr\"/> для более подробной информации"
 
 #~ msgid ""
 #~ "The Extract operation extracts a <emphasis>copy</emphasis> of the "
@@ -2501,8 +2510,8 @@ msgstr ""
 
 #~ msgid ""
 #~ "The Extract operation does not change the contents of the archive. For "
-#~ "information on how to delete files from an archive, see <xref linkend="
-#~ "\"file-roller-delete-files\"/>."
+#~ "information on how to delete files from an archive, see <xref "
+#~ "linkend=\"file-roller-delete-files\"/>."
 #~ msgstr ""
 #~ "Операция извлечения не изменяет содержимого архива. Для информации о том, "
 #~ "как удалять файлы из архива, смотрите <xref linkend=\"file-roller-delete-"
@@ -2812,13 +2821,13 @@ msgstr ""
 
 #~ msgid ""
 #~ "The encryption provided by archive utilities is weak and insecure. If "
-#~ "security is important, use a strong encryption tool such as <ulink url="
-#~ "\"http://www.gnupg.org\" type=\"http\">GNU Privacy Guard</ulink>."
+#~ "security is important, use a strong encryption tool such as <ulink "
+#~ "url=\"http://www.gnupg.org\" type=\"http\">GNU Privacy Guard</ulink>."
 #~ msgstr ""
 #~ "Шифрование, предоставляемое программами архивирования слабо и "
 #~ "небезопасно. Если безопасность важна, используйте инструменты с сильным "
-#~ "шифрованием, такие как <ulink url=\"http://www.gnupg.org\" type=\"http"
-#~ "\">GNU Privacy Guard</ulink>."
+#~ "шифрованием, такие как <ulink url=\"http://www.gnupg.org\" "
+#~ "type=\"http\">GNU Privacy Guard</ulink>."
 
 #~ msgid "To rename a file in an archive, perform the following steps:"
 #~ msgstr "Чтобы переименовать файл в архиве, проделайте следующие шаги:"
@@ -3044,8 +3053,8 @@ msgstr ""
 
 #~ msgid ""
 #~ "For information on how to customize the way that <application>Archive "
-#~ "Manager</application> displays the archive contents, see <xref linkend="
-#~ "\"file-roller-archive-custom\"/>."
+#~ "Manager</application> displays the archive contents, see <xref "
+#~ "linkend=\"file-roller-archive-custom\"/>."
 #~ msgstr ""
 #~ "Чтобы узнать, как изменить характер отображения <application>Менеджером "
 #~ "Архивов</application> содержимого архива, смотрите <xref linkend=\"file-"
@@ -3530,8 +3539,8 @@ msgstr ""
 
 #~ msgid ""
 #~ "To select any of the advanced add options, you must invoke "
-#~ "<application>Archive Manager</application> as described in <xref linkend="
-#~ "\"file-roller-to-start\"/>."
+#~ "<application>Archive Manager</application> as described in <xref "
+#~ "linkend=\"file-roller-to-start\"/>."
 #~ msgstr ""
 #~ "Чтобы выбрать любый дополнительные опции добавления, Вы должны "
 #~ "использовать <application>Менеджер Архивов</application>, как описано в "
@@ -3579,8 +3588,8 @@ msgstr ""
 #~ "application> as described in <xref linkend=\"file-roller-to-start\"/>."
 #~ msgstr ""
 #~ "Чтобы распаковать зашифрованные файлы, вы должны вызвать "
-#~ "<application>Менеджер архивов</application> как описано в <xref linkend="
-#~ "\"file-roller-to-start\"/>."
+#~ "<application>Менеджер архивов</application> как описано в <xref "
+#~ "linkend=\"file-roller-to-start\"/>."
 
 #~ msgid ""
 #~ "The <guilabel>Add Files</guilabel> and <guilabel>Add a Folder</guilabel> "

@@ -4,7 +4,7 @@
          xmlns:gnome="http://api.gnome.org/doap-extensions#"
          xmlns="http://usefulinc.com/ns/doap#">
 
-  <name xml:lang="en">Archive Manager</name>
+  <name xml:lang="en">File Roller</name>
   <shortdesc xml:lang="en">Create and modify archives</shortdesc>
   <description>
   File Roller is an archive manager for the GNOME environment.  This means
@@ -49,10 +49,10 @@
     * Single files compressed with gzip, bzip, bzip2, compress, lrzip, lzip,
       lzop, rzip, xz.
   </description>
-  <homepage rdf:resource="https://wiki.gnome.org/Apps/FileRoller" />
+  <homepage rdf:resource="https://gitlab.gnome.org/GNOME/file-roller/" />
   <download-page rdf:resource="http://download.gnome.org/sources/file-roller/" />
   <bug-database rdf:resource="https://gitlab.gnome.org/GNOME/file-roller/issues/" />
-  <category rdf:resource="http://api.gnome.org/doap-extensions#apps" />
+  <support-forum rdf:resource="https://discourse.gnome.org/tag/file-roller" />
   <programming-language>C</programming-language>
 
   <maintainer>

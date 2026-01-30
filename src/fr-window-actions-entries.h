@@ -65,6 +65,10 @@ static const GActionEntry fr_window_actions[] = {
 		.activate = fr_window_activate_extract_files,
 	},
 	{
+		.name = "extract-all-by-default",
+		.activate = fr_window_activate_extract_all_by_default,
+	},
+	{
 		.name = "find",
 		.activate = fr_toggle_action_activated,
 		.state = "false",
@@ -81,6 +85,10 @@ static const GActionEntry fr_window_actions[] = {
 	{
 		.name = "go-home",
 		.activate = fr_window_activate_go_home,
+	},
+	{
+		.name = "go-up-one-level",
+		.activate = fr_window_activate_go_up_one_level,
 	},
 	{
 		.name = "navigate-to",
@@ -161,6 +169,10 @@ static const GActionEntry fr_window_actions[] = {
 		.state = "false",
 		.change_state = fr_window_activate_view_sidebar,
 	},
+	{
+		.name = "focus-location",
+		.activate = fr_window_activate_focus_location,
+	},
 };
 
 
@@ -172,10 +184,12 @@ static const FrAccelerator fr_window_accelerators[] = {
 	{ "win.find", "<Control>f" },
 	{ "win.reload", "<Control>r" },
 	{ "win.rename", "F2" },
-	{ "win.save-as", "<Shift><Control>s" },	
+	{ "win.save-as", "<Shift><Control>s" },
 	{ "win.select-all", "<control>a" },
 	{ "win.view-properties", "<alt>Return" },
-	{ "win.view-sidebar", "F9" }
+	{ "win.view-sidebar", "F9" },
+	{ "win.focus-location", "<Control>l" },
+	{ "win.add-files", "<Control>plus" },
 };
 
 

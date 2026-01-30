@@ -3,7 +3,7 @@
 /*
  *  File-Roller
  *
- *  Copyright (C) 2005 Free Software Foundation, Inc.
+ *  Copyright (C) 2022 The Free Software Foundation, Inc.
  *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -19,13 +19,26 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef FR_LIST_MODEL_H
-#define FR_LIST_MODEL_H
+#ifndef FR_PLACES_SIDEBAR_H
+#define FR_PLACES_SIDEBAR_H
 
 #include <gtk/gtk.h>
+#include "typedefs.h"
 
-G_DECLARE_FINAL_TYPE (FrListModel, fr_list_model, FR, LIST_MODEL, GtkListStore)
+#define FR_FILE_ATTRIBUTE_VOLUME "fr::volume"
 
-GtkListStore *fr_list_model_new      (int n_columns, ...);
+#define FR_TYPE_PLACES_SIDEBAR fr_places_sidebar_get_type ()
+G_DECLARE_DERIVABLE_TYPE (FrPlacesSidebar, fr_places_sidebar, FR, PLACES_SIDEBAR, GtkBox)
 
-#endif /* FR_LIST_MODEL_H */
+struct _FrPlacesSidebarClass {
+	GtkBoxClass __parent_class;
+
+	/*< signals >*/
+
+	void (*open) (FrPlacesSidebar *self, GFile *location);
+};
+
+GtkWidget * fr_places_sidebar_new (void);
+void        fr_places_sidebar_set_location (FrPlacesSidebar *self, GFile *location);
+
+#endif /* FR_PLACES_SIDEBAR_H */

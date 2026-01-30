@@ -2,12 +2,12 @@ project(
   'file-roller',
   'c',
   license: 'GPL-2.0-or-later',
-  version: '43.0',
+  version: '44.6',
   meson_version: '>=0.59',
 )
 
 glib_version = '>=2.38'
-gtk_version = '>=3.22.0'
+gtk4_version = '>=4.8.1'
 hdy_version = '>=1.5.0'
 nautilus_version = '>=43.beta'
 json_glib_version = '>=0.14.0'
@@ -31,10 +31,10 @@ libm_dep = c_comp.find_library('m')
 thread_dep = dependency('threads')
 glib_dep = dependency('glib-2.0', version: glib_version)
 gthread_dep = dependency('gthread-2.0')
-gtk_dep = dependency('gtk+-3.0', version: gtk_version)
-hdy_dep = dependency('libhandy-1', version: hdy_version)
-libportal_dep = dependency('libportal', version: '>= 0.5', required: use_native_appchooser)
-libportal_gtk3_dep = dependency('libportal-gtk3', version: '>= 0.5', required: use_native_appchooser)
+gtk_dep = dependency('gtk4', version: gtk4_version)
+libportal_dep = dependency('libportal', version: '>= 0.7', required: use_native_appchooser)
+libportal_gtk4_dep = dependency('libportal-gtk4', version: '>= 0.7', required: use_native_appchooser)
+libadwaita_dep = dependency('libadwaita-1', version: '>= 1.2')
 
 # Optional dependencies
 gobject_introspection_dep = dependency('gobject-introspection-1.0', required: get_option('introspection'))
@@ -76,6 +76,7 @@ config_data.set_quoted('GETTEXT_PACKAGE', gettext_package)
 config_data.set_quoted('LOCALEDIR', join_paths(prefix, get_option('localedir')))
 config_data.set_quoted('PACKAGE_NAME', meson.project_name())
 config_data.set_quoted('PACKAGE_VERSION', meson.project_version())
+config_data.set('DEVELOPMENT_VERSION', meson.project_version().contains('.alpha') or meson.project_version().contains('.beta'))
 config_data.set_quoted('FILE_ROLLER_RESOURCE_UI_PATH', '/org/gnome/FileRoller/ui/')
 if get_option('run-in-place')
   config_data.set_quoted('PRIVDATADIR', join_paths(meson.project_source_root(), 'data'))
@@ -112,6 +113,7 @@ config_inc = include_directories('.')
 
 c_args = ['-DGLIB_VERSION_MIN_REQUIRED=GLIB_VERSION_2_38']
 if get_option('buildtype').contains('debug')
+  warn_deprecated = get_option('warn-deprecated')
   test_args = [
     '-Wall',
     '-Wextra',
@@ -123,8 +125,11 @@ if get_option('buildtype').contains('debug')
     '-Wno-unused-parameter',
   ]
 else
-  c_args += ['-Wno-deprecated-declarations']
+  warn_deprecated = false
   test_args = ['-Wall']
+endif
+if not(warn_deprecated)
+  test_args += [ '-Wno-deprecated-declarations' ]
 endif
 c_args += c_comp.get_supported_arguments(test_args)
 
@@ -150,6 +155,7 @@ gnome.post_install(
 summary(
   {
     'prefix': prefix,
+    'warn deprecated': warn_deprecated,
     'nautilus actions': build_nautilus_actions,
     'packagekit': get_option('packagekit'),
     'libarchive': use_libarchive,

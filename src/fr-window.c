@@ -20,15 +20,13 @@
  */
 
 #include <config.h>
+#include <adwaita.h>
 #include <math.h>
 #include <string.h>
 #include <glib/gi18n.h>
 #include <gio/gio.h>
 #include <gtk/gtk.h>
 #include <gdk/gdk.h>
-#ifdef GDK_WINDOWING_X11
-# include <gdk/gdkx.h>
-#endif
 #include <gdk/gdkkeysyms.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include "dlg-batch-add.h"
@@ -38,10 +36,7 @@
 #include "dlg-ask-password.h"
 #include "dlg-package-installer.h"
 #include "dlg-update.h"
-#include "eggtreemultidnd.h"
 #include "fr-marshal.h"
-#include "fr-list-model.h"
-#include "fr-location-bar.h"
 #include "fr-archive.h"
 #include "fr-command.h"
 #include "fr-error.h"
@@ -50,8 +45,8 @@
 #include "fr-window-actions-entries.h"
 #include "fr-file-data.h"
 #include "file-utils.h"
+#include "gio-utils.h"
 #include "glib-utils.h"
-#include "gth-icon-cache.h"
 #include "fr-init.h"
 #include "gtk-utils.h"
 #include "open-file.h"
@@ -63,48 +58,24 @@
 #define ACTIVITY_PULSE_STEP (0.033)
 #define MAX_MESSAGE_LENGTH 50
 
-#define PROGRESS_DIALOG_DEFAULT_WIDTH 500
-#define PROGRESS_TIMEOUT_MSECS 1000
-#define PROGRESS_BAR_HEIGHT 10
+#define PROGRESS_DIALOG_DEFAULT_WIDTH 600
+#define SHOW_PROGRESS_DELAY 500
 #undef  LOG_PROGRESS
 
-#define HIDE_PROGRESS_TIMEOUT_MSECS 500
+#define HIDE_PROGRESS_DELAY 200
 #define DEFAULT_NAME_COLUMN_WIDTH 250
-#define OTHER_COLUMNS_WIDTH 100
+#define SIZE_COLUMN_WIDTH 150
+#define TIME_COLUMN_WIDTH 250
+#define OTHER_COLUMN_WIDTH 150
 #define RECENT_ITEM_MAX_WIDTH 25
 
 #define DEF_WIN_WIDTH 600
 #define DEF_WIN_HEIGHT 480
 #define DEF_SIDEBAR_WIDTH 200
 
-#define FILE_LIST_ICON_SIZE GTK_ICON_SIZE_LARGE_TOOLBAR
-#define DIR_TREE_ICON_SIZE GTK_ICON_SIZE_MENU
-
-#define BAD_CHARS "/\\*"
-
-#define XDS_FILENAME "xds.txt"
-#define MAX_XDS_ATOM_VAL_LEN 4096
-#define XDS_ATOM   gdk_atom_intern  ("XdndDirectSave0", FALSE)
-#define TEXT_ATOM  gdk_atom_intern  ("text/plain", FALSE)
-#define OCTET_ATOM gdk_atom_intern  ("application/octet-stream", FALSE)
-#define XFR_ATOM   gdk_atom_intern  ("XdndFileRoller0", FALSE)
-
-#define FR_CLIPBOARD (gdk_atom_intern_static_string ("_FILE_ROLLER_SPECIAL_CLIPBOARD"))
-#define FR_SPECIAL_URI_LIST (gdk_atom_intern_static_string ("application/file-roller-uri-list"))
-
-static GtkTargetEntry clipboard_targets[] = {
-	{ "application/file-roller-uri-list", 0, 1 }
-};
-
-static GtkTargetEntry target_table[] = {
-	{ "XdndFileRoller0", 0, 0 },
-	{ "text/uri-list", 0, 1 },
-};
-
-static GtkTargetEntry folder_tree_targets[] = {
-	{ "XdndFileRoller0", 0, 0 },
-	{ "XdndDirectSave0", 0, 2 }
-};
+#define EMPTY_STATUS "empty-status"
+#define ARCHIVE_CONTENT "archive-content"
+#define LOADING_ARCHIVE "loading-archive"
 
 
 typedef struct {
@@ -124,7 +95,7 @@ typedef struct {
 	gboolean     junk_paths;
 	char        *password;
 	gboolean     ask_to_open_destination;
-	gboolean     avoid_tarbombs;
+	gboolean     force_directory_creation;
 } ExtractData;
 
 
@@ -142,6 +113,7 @@ typedef enum {
 	DIALOG_RESPONSE_NONE = 1,
 	DIALOG_RESPONSE_OPEN_ARCHIVE,
 	DIALOG_RESPONSE_OPEN_DESTINATION_FOLDER,
+	DIALOG_RESPONSE_ADD_TO_ARCHIVE,
 } DialogResponse;
 
 
@@ -198,6 +170,21 @@ fr_clipboard_data_unref (FrClipboardData *clipboard_data)
 }
 
 
+static FrClipboardData *
+fr_clipboard_data_dup (FrClipboardData *other)
+{
+	FrClipboardData *data;
+
+	data = fr_clipboard_data_new ();
+	data->file = _g_object_ref (other->file);
+	data->files = _g_string_list_dup (other->files);
+	data->op = other->op;
+	data->base_dir = g_strdup (other->base_dir);
+
+	return data;
+}
+
+
 static void
 fr_clipboard_data_set_password (FrClipboardData *clipboard_data,
 				const char      *password)
@@ -208,6 +195,8 @@ fr_clipboard_data_set_password (FrClipboardData *clipboard_data,
 		clipboard_data->password = g_strdup (password);
 }
 
+/* Internal clipboard used to copy and paste files between File Roller windows. */
+static FrClipboardData *app_clipboard = NULL;
 
 /**/
 
@@ -222,7 +211,6 @@ static guint fr_window_signals[LAST_SIGNAL] = { 0 };
 
 typedef struct {
 	GtkWidget         *layout;
-	GtkWidget         *contents;
 	GtkWidget         *list_view;
 	GtkListStore      *list_store;
 	GtkWidget         *tree_view;
@@ -235,6 +223,7 @@ typedef struct {
 	GtkWidget         *filter_entry;
 	GtkWidget         *paned;
 	GtkWidget         *sidepane;
+	GtkWidget         *content_stack;
 	GtkTreePath       *list_hover_path;
 	GtkTreeViewColumn *filename_column;
 	GtkWindowGroup    *window_group;
@@ -271,12 +260,12 @@ typedef struct {
 
 	gboolean         give_focus_to_the_list;
 	gboolean         single_click;
-	GtkTreePath     *path_clicked;
 
 	FrWindowSortMethod sort_method;
 	GtkSortType      sort_type;
 
 	char *           last_location;
+	char *           location_before_filter;
 
 	gboolean         view_sidebar;
 	FrWindowListMode list_mode;
@@ -300,7 +289,6 @@ typedef struct {
 	gboolean         populating_file_list;
 
 	FrClipboardData *clipboard_data;
-	FrClipboardData *copy_data;
 
 	FrArchive       *copy_from_archive;
 	GFile           *saving_file;
@@ -315,7 +303,7 @@ typedef struct {
 	char             *drag_base_dir;
 	GError           *drag_error;
 	GList            *drag_file_list;        /* the list of files we are
-					 	  * dragging*/
+						  * dragging*/
 	gboolean	  dnd_extract_is_running;
 	gboolean	  dnd_extract_finished_with_error;
 
@@ -344,7 +332,7 @@ typedef struct {
 	/* batch mode data */
 
 	gboolean          batch_mode;          /* whether we are in a non interactive
-					 	* mode. */
+						* mode. */
 	GList            *batch_action_list;   /* FrBatchAction * elements */
 	GList            *batch_action;        /* current action. */
 	char             *batch_title;
@@ -359,15 +347,11 @@ typedef struct {
 	GSettings        *settings_dialogs;
 	GSettings        *settings_nautilus;
 
-	gulong            theme_changed_handler_id;
 	gboolean          update_dropped_files;
 	gboolean          batch_adding_one_file;
 
 	GtkWindow        *load_error_parent_window;
 	gboolean          showing_error_dialog;
-
-	GthIconCache     *list_icon_cache;
-	GthIconCache     *tree_icon_cache;
 
 	GFile            *last_extraction_destination;
 	GList            *last_extraction_files_first_level; /* GFile list */
@@ -404,30 +388,18 @@ fr_window_free_batch_data (FrWindow *window)
 }
 
 
-static GdkAtom
-_fr_window_get_clipboard_name (FrWindow *window)
-{
-#ifdef GDK_WINDOWING_X11
-	if (GDK_IS_X11_DISPLAY (gtk_widget_get_display (GTK_WIDGET (window))))
-		return FR_CLIPBOARD;
-#endif
-	return GDK_SELECTION_CLIPBOARD;
-}
-
-
 static void
 fr_window_clipboard_remove_file_list (FrWindow *window,
 				      GList    *file_list)
 {
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
 	GList *scan1;
 
-	if (private->copy_data == NULL)
+	if (app_clipboard == NULL)
 		return;
 
 	if (file_list == NULL) {
-		fr_clipboard_data_unref	 (private->copy_data);
-		private->copy_data = NULL;
+		fr_clipboard_data_unref (app_clipboard);
+		app_clipboard = NULL;
 		return;
 	}
 
@@ -435,12 +407,12 @@ fr_window_clipboard_remove_file_list (FrWindow *window,
 		const char *name1 = scan1->data;
 		GList      *scan2;
 
-		for (scan2 = private->copy_data->files; scan2;) {
+		for (scan2 = app_clipboard->files; scan2;) {
 			const char *name2 = scan2->data;
 
 			if (strcmp (name1, name2) == 0) {
 				GList *tmp = scan2->next;
-				private->copy_data->files = g_list_remove_link (private->copy_data->files, scan2);
+				app_clipboard->files = g_list_remove_link (app_clipboard->files, scan2);
 				g_free (scan2->data);
 				g_list_free (scan2);
 				scan2 = tmp;
@@ -450,10 +422,9 @@ fr_window_clipboard_remove_file_list (FrWindow *window,
 		}
 	}
 
-	if (private->copy_data->files == NULL) {
-		fr_clipboard_data_unref (private->copy_data);
-		private->copy_data = NULL;
-		gtk_clipboard_clear (gtk_widget_get_clipboard (GTK_WIDGET (window), _fr_window_get_clipboard_name (window)));
+	if (app_clipboard->files == NULL) {
+		fr_clipboard_data_unref (app_clipboard);
+		app_clipboard = NULL;
 	}
 }
 
@@ -508,9 +479,6 @@ fr_window_free_private_data (FrWindow *window)
 		private->hide_progress_timeout = 0;
 	}
 
-	if (private->theme_changed_handler_id != 0)
-		g_signal_handler_disconnect (gtk_icon_theme_get_default (), private->theme_changed_handler_id);
-
 	fr_window_history_clear (window);
 
 	_g_object_unref (private->open_default_dir);
@@ -532,9 +500,9 @@ fr_window_free_private_data (FrWindow *window)
 		fr_clipboard_data_unref (private->clipboard_data);
 		private->clipboard_data = NULL;
 	}
-	if (private->copy_data != NULL) {
-		fr_clipboard_data_unref (private->copy_data);
-		private->copy_data = NULL;
+	if (app_clipboard != NULL) {
+		fr_clipboard_data_unref (app_clipboard);
+		app_clipboard = NULL;
 	}
 	if (private->copy_from_archive != NULL) {
 		g_object_unref (private->copy_from_archive);
@@ -550,6 +518,7 @@ fr_window_free_private_data (FrWindow *window)
 	private->drag_file_list = NULL;
 
 	g_free (private->last_location);
+	g_free (private->location_before_filter);
 
 	fr_window_free_batch_data (window);
 	g_free (private->batch_title);
@@ -586,9 +555,11 @@ fr_window_close (FrWindow *window)
 	if (gtk_widget_get_realized (GTK_WIDGET (window))) {
 		int width, height;
 
-		gtk_window_get_size (GTK_WINDOW (window), &width, &height);
-		g_settings_set_int (private->settings_ui, PREF_UI_WINDOW_WIDTH, width);
-		g_settings_set_int (private->settings_ui, PREF_UI_WINDOW_HEIGHT, height);
+		gtk_window_get_default_size (GTK_WINDOW (window), &width, &height);
+		if ((width > 0) && (height > 0)) {
+			g_settings_set_int (private->settings_ui, PREF_UI_WINDOW_WIDTH, width);
+			g_settings_set_int (private->settings_ui, PREF_UI_WINDOW_HEIGHT, height);
+		}
 
 		width = gtk_paned_get_position (GTK_PANED (private->paned));
 		if (width > 0)
@@ -599,7 +570,7 @@ fr_window_close (FrWindow *window)
 			g_settings_set_int (private->settings_listing, PREF_LISTING_NAME_COLUMN_WIDTH, width);
 	}
 
-	gtk_widget_destroy (GTK_WIDGET (window));
+	gtk_window_destroy (GTK_WINDOW (window));
 }
 
 
@@ -608,7 +579,7 @@ fr_window_close (FrWindow *window)
 
 static void
 unset_dialog (GtkWidget *object,
-              gpointer   user_data)
+	      gpointer   user_data)
 {
 	FrWindow   *window = user_data;
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
@@ -730,8 +701,7 @@ fr_window_change_action_state (FrWindow   *window,
 
 
 static void
-fr_window_update_paste_command_sensitivity (FrWindow     *window,
-					    GtkClipboard *clipboard)
+fr_window_update_paste_command_sensitivity (FrWindow *window)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
 	gboolean running;
@@ -739,11 +709,6 @@ fr_window_update_paste_command_sensitivity (FrWindow     *window,
 	gboolean ro;
 
 	if (private->closing)
-		return;
-
-	if (clipboard == NULL)
-		clipboard = gtk_widget_get_clipboard (GTK_WIDGET (window), _fr_window_get_clipboard_name (window));
-	if (clipboard == NULL)
 		return;
 
 	running    = private->activity_ref > 0;
@@ -756,42 +721,17 @@ fr_window_update_paste_command_sensitivity (FrWindow     *window,
 				 && ! running
 				 && fr_archive_is_capable_of (window->archive, FR_ARCHIVE_CAN_STORE_MANY_FILES)
 				 && (private->list_mode != FR_WINDOW_LIST_MODE_FLAT)
-				 && gtk_clipboard_wait_is_target_available (clipboard, FR_SPECIAL_URI_LIST));
-}
-
-
-static void
-clipboard_owner_change_cb (GtkClipboard *clipboard,
-			   GdkEventOwnerChange *event,
-			   gpointer      user_data)
-{
-	fr_window_update_paste_command_sensitivity ((FrWindow *) user_data, clipboard);
+				 && (app_clipboard != NULL));
 }
 
 
 static void
 fr_window_realize (GtkWidget *widget)
 {
-	FrWindow     *window = FR_WINDOW (widget);
+	FrWindow        *window = FR_WINDOW (widget);
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GIcon        *icon;
-	GtkClipboard *clipboard;
 
 	GTK_WIDGET_CLASS (fr_window_parent_class)->realize (widget);
-
-	private->list_icon_cache = gth_icon_cache_new_for_widget (GTK_WIDGET (window), GTK_ICON_SIZE_LARGE_TOOLBAR);
-	private->tree_icon_cache = gth_icon_cache_new_for_widget (GTK_WIDGET (window), GTK_ICON_SIZE_MENU);
-
-	icon = g_content_type_get_icon ("text/plain");
-	gth_icon_cache_set_fallback (private->list_icon_cache, icon);
-	gth_icon_cache_set_fallback (private->tree_icon_cache, icon);
-	g_object_unref (icon);
-
-	clipboard = gtk_widget_get_clipboard (widget, _fr_window_get_clipboard_name (window));
-	g_signal_connect (clipboard,
-			  "owner_change",
-			  G_CALLBACK (clipboard_owner_change_cb),
-			  window);
 
 	gtk_tree_sortable_set_sort_column_id (GTK_TREE_SORTABLE (private->list_store),
 					      g_settings_get_enum (private->settings_listing, PREF_LISTING_SORT_METHOD),
@@ -799,28 +739,6 @@ fr_window_realize (GtkWidget *widget)
 
 	fr_window_update_dir_tree (window);
 	fr_window_update_file_list (window, TRUE);
-}
-
-
-static void
-fr_window_unrealize (GtkWidget *widget)
-{
-	FrWindow     *window = FR_WINDOW (widget);
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GtkClipboard *clipboard;
-
-	gth_icon_cache_free (private->list_icon_cache);
-	private->list_icon_cache = NULL;
-
-	gth_icon_cache_free (private->tree_icon_cache);
-	private->tree_icon_cache = NULL;
-
-	clipboard = gtk_widget_get_clipboard (widget, _fr_window_get_clipboard_name (window));
-	g_signal_handlers_disconnect_by_func (clipboard,
-					      G_CALLBACK (clipboard_owner_change_cb),
-					      window);
-
-	GTK_WIDGET_CLASS (fr_window_parent_class)->unrealize (widget);
 }
 
 
@@ -859,36 +777,35 @@ fr_window_class_init (FrWindowClass *klass)
 		g_signal_newv ("archive-loaded",
 			      G_TYPE_FROM_CLASS (klass),
 			      G_SIGNAL_RUN_LAST,
-		               /* class_closure = */ NULL,
+			      /* class_closure = */ NULL,
 			      NULL, NULL,
 			      fr_marshal_VOID__BOOLEAN,
 			      G_TYPE_NONE, 1,
-		              archive_loaded_types);
+			      archive_loaded_types);
 	fr_window_signals[PROGRESS] =
 		g_signal_newv ("progress",
 			      G_TYPE_FROM_CLASS (klass),
 			      G_SIGNAL_RUN_LAST,
-		              /* class_closure = */ NULL,
+			      /* class_closure = */ NULL,
 			      NULL, NULL,
 			      fr_marshal_VOID__DOUBLE_STRING,
 			      G_TYPE_NONE, 2,
-		              progress_types);
+			      progress_types);
 	fr_window_signals[READY] =
 		g_signal_newv ("ready",
 			      G_TYPE_FROM_CLASS (klass),
 			      G_SIGNAL_RUN_LAST,
-		              /* class_closure = */ NULL,
+			      /* class_closure = */ NULL,
 			      NULL, NULL,
 			      fr_marshal_VOID__POINTER,
 			      G_TYPE_NONE, 1,
-		              ready_types);
+			      ready_types);
 
 	gobject_class = G_OBJECT_CLASS (klass);
 	gobject_class->finalize = fr_window_finalize;
 
 	widget_class = GTK_WIDGET_CLASS (klass);
 	widget_class->realize = fr_window_realize;
-	widget_class->unrealize = fr_window_unrealize;
 	widget_class->unmap = fr_window_unmap;
 }
 
@@ -913,7 +830,6 @@ fr_window_init (FrWindow *window)
 
 	window->archive = NULL;
 }
-
 
 
 /* -- window history -- */
@@ -1007,20 +923,20 @@ fr_window_history_add (FrWindow   *window,
 		GList *scan;
 		GList *new_current = NULL;
 
-                /* search the path in the history */
-                for (scan = private->history_current; scan; scan = scan->next) {
-                        char *path_in_history = scan->data;
+		/* search the path in the history */
+		for (scan = private->history_current; scan; scan = scan->next) {
+			char *path_in_history = scan->data;
 
-                        if (g_strcmp0 (path, path_in_history) == 0) {
-                        	new_current = scan;
-                        	break;
-                        }
-                }
+			if (g_strcmp0 (path, path_in_history) == 0) {
+				new_current = scan;
+				break;
+			}
+		}
 
-                if (new_current != NULL) {
-                	private->history_current = new_current;
-                }
-                else {
+		if (new_current != NULL) {
+			private->history_current = new_current;
+		}
+		else {
 			/* remove all the paths after the current position */
 			for (scan = private->history; scan && (scan != private->history_current); /* void */) {
 				GList *next = scan->next;
@@ -1033,7 +949,7 @@ fr_window_history_add (FrWindow   *window,
 
 			private->history = g_list_prepend (private->history, g_strdup (path));
 			private->history_current = private->history;
-                }
+		}
 	}
 }
 
@@ -1131,7 +1047,7 @@ fr_window_update_sensitivity (FrWindow *window)
 						   GTK_RESPONSE_OK,
 						   running && private->stoppable);
 
-	fr_window_update_paste_command_sensitivity (window, NULL);
+	fr_window_update_paste_command_sensitivity (window);
 
 	fr_window_enable_action (window, "add-files", ! no_archive && ! ro && ! running && can_store_many_files);
 	fr_window_enable_action (window, "close", ! running || private->stoppable);
@@ -1140,6 +1056,7 @@ fr_window_update_sensitivity (FrWindow *window)
 	fr_window_enable_action (window, "edit-cut", ! no_archive && ! ro && ! running && can_store_many_files && sel_not_null && (private->list_mode != FR_WINDOW_LIST_MODE_FLAT));
 	fr_window_enable_action (window, "edit-password", ! running && (! no_archive && window->archive->propPassword));
 	fr_window_enable_action (window, "extract-files", file_op);
+	fr_window_enable_action (window, "extract-all-by-default", file_op);
 	fr_window_enable_action (window, "find", ! no_archive);
 	fr_window_enable_action (window, "navigate-to", ! no_archive && private->filter_mode && one_file_selected);
 	fr_window_enable_action (window, "open-folder", file_op && one_file_selected && dir_selected);
@@ -1352,7 +1269,7 @@ _fr_window_create_filter (FrWindow *window)
 	const char *filter_str;
 
 	filter = NULL;
-	filter_str = gtk_entry_get_text (GTK_ENTRY (private->filter_entry));
+	filter_str = gtk_editable_get_text (GTK_EDITABLE (private->filter_entry));
 	if ((filter_str != NULL) && (*filter_str != '\0')) {
 		char *escaped;
 		char *pattern;
@@ -1441,33 +1358,14 @@ get_parent_dir (const char *current_dir)
 }
 
 
-static GdkPixbuf *
-get_mime_type_icon (FrWindow   *window,
-		    const char *mime_type)
+static GIcon *
+fr_file_data_get_icon (FrFileData *fdata)
 {
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GIcon     *icon;
-	GdkPixbuf *pixbuf;
+	GIcon *icon = NULL;
 
-	icon = g_content_type_get_icon (mime_type);
-	pixbuf = gth_icon_cache_get_pixbuf (private->tree_icon_cache, icon);
-
-	g_object_unref (icon);
-
-	return pixbuf;
-}
-
-
-static GdkPixbuf *
-get_icon (FrWindow  *window,
-	  FrFileData *fdata)
-{
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GIcon     *icon = NULL;
-	GdkPixbuf *pixbuf = NULL;
-
-	if (fdata->link != NULL)
+	if (fdata->link != NULL) {
 		icon = g_themed_icon_new ("emblem-symbolic-link");
+	}
 	else {
 		const char *content_type;
 
@@ -1478,34 +1376,14 @@ get_icon (FrWindow  *window,
 		icon = g_content_type_get_icon (content_type);
 	}
 
-	pixbuf = gth_icon_cache_get_pixbuf (private->list_icon_cache, icon);
-	g_object_unref (icon);
-
-	return pixbuf;
+	return icon;
 }
 
 
-static GdkPixbuf *
-get_emblem (FrWindow *window,
-	    FrFileData *fdata)
+static GIcon *
+fr_file_data_get_emblem (FrFileData *fdata)
 {
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	const char *emblem_name;
-	GIcon      *icon;
-	GdkPixbuf  *pixbuf;
-
-	emblem_name = NULL;
-	if (fdata->encrypted)
-		emblem_name = "emblem-readonly";
-
-	if (emblem_name == NULL)
-		return NULL;
-
-	icon = g_themed_icon_new (emblem_name);
-	pixbuf = gth_icon_cache_get_pixbuf (private->list_icon_cache, icon);
-	g_object_unref (icon);
-
-	return pixbuf;
+	return fdata->encrypted ? g_themed_icon_new ("emblem-readonly") : NULL;
 }
 
 
@@ -1561,13 +1439,13 @@ fr_window_populate_file_list (FrWindow  *window,
 					      &sort_column_id,
 					      &order);
 	gtk_tree_sortable_set_sort_column_id (GTK_TREE_SORTABLE (private->list_store),
-	 				      GTK_TREE_SORTABLE_UNSORTED_SORT_COLUMN_ID,
-	 				      0);
+					      GTK_TREE_SORTABLE_UNSORTED_SORT_COLUMN_ID,
+					      0);
 
 	for (guint i = 0; i < files->len; i++) {
 		FrFileData *fdata = g_ptr_array_index (files, i);
 		GtkTreeIter  iter;
-		GdkPixbuf   *icon, *emblem;
+		GIcon       *icon, *emblem;
 		char        *utf8_name;
 
 		if (fdata->list_name == NULL)
@@ -1575,8 +1453,8 @@ fr_window_populate_file_list (FrWindow  *window,
 
 		gtk_list_store_append (private->list_store, &iter);
 
-		icon = get_icon (window, fdata);
-		emblem = get_emblem (window, fdata);
+		icon = fr_file_data_get_icon (fdata);
+		emblem = fr_file_data_get_emblem (fdata);
 		utf8_name = g_filename_display_name (fdata->list_name);
 
 		if (fr_file_data_is_dir (fdata)) {
@@ -1587,7 +1465,6 @@ fr_window_populate_file_list (FrWindow  *window,
 
 			if (fdata->list_dir)
 				tmp = _g_path_remove_ending_separator (fr_window_get_current_location (window));
-
 			else
 				tmp = _g_path_remove_level (fdata->path);
 			utf8_path = g_filename_display_name (tmp);
@@ -1732,11 +1609,12 @@ fr_window_update_current_location (FrWindow *window)
 	if (private->list_mode == FR_WINDOW_LIST_MODE_FLAT)
 		return;
 
-	gtk_entry_set_text (GTK_ENTRY (private->location_entry), private->archive_present? current_dir: "");
+	gtk_editable_set_text (GTK_EDITABLE (private->location_entry), private->archive_present? current_dir: "");
 
 	fr_window_enable_action (window, "go-back", private->archive_present && (current_dir != NULL) && (private->history_current != NULL) && (private->history_current->next != NULL));
 	fr_window_enable_action (window, "go-forward", private->archive_present && (current_dir != NULL) && (private->history_current != NULL) && (private->history_current->prev != NULL));
 	fr_window_enable_action (window, "go-home", private->archive_present);
+	fr_window_enable_action (window, "go-up-one-level", private->archive_present && (current_dir != NULL) && (g_strcmp0 (current_dir, "/") != 0));
 
 	gtk_widget_set_sensitive (private->location_entry, private->archive_present);
 	gtk_widget_set_sensitive (private->location_label, private->archive_present);
@@ -1771,14 +1649,13 @@ fr_window_update_dir_tree (FrWindow *window)
 	GPtrArray  *dirs;
 	GRegex     *filter;
 	GHashTable *dir_cache;
-	GdkPixbuf  *icon;
+	GIcon      *icon;
 
 	if (! gtk_widget_get_realized (GTK_WIDGET (window)))
 		return;
 
-	gtk_tree_store_clear (private->tree_store);
-
-	if (! private->view_sidebar
+	if (private->filter_mode
+	    || ! private->view_sidebar
 	    || ! private->archive_present
 	    || (private->list_mode == FR_WINDOW_LIST_MODE_FLAT))
 	{
@@ -1787,9 +1664,10 @@ fr_window_update_dir_tree (FrWindow *window)
 		return;
 	}
 	else {
+		gtk_tree_store_clear (private->tree_store);
 		gtk_widget_set_sensitive (private->tree_view, TRUE);
 		if (! gtk_widget_get_visible (private->sidepane))
-			gtk_widget_show_all (private->sidepane);
+			gtk_widget_show (private->sidepane);
 	}
 
 	if (gtk_widget_get_realized (private->tree_view))
@@ -1837,12 +1715,12 @@ fr_window_update_dir_tree (FrWindow *window)
 
 	/**/
 
-	icon = get_mime_type_icon (window, MIME_TYPE_ARCHIVE);
+	icon = g_content_type_get_symbolic_icon (MIME_TYPE_ARCHIVE);
 	{
 		GtkTreeIter  node;
 		char        *name;
 
-		name = _g_file_get_display_basename (fr_archive_get_file (window->archive));
+		name = _g_file_get_display_name (fr_archive_get_file (window->archive));
 
 		gtk_tree_store_append (private->tree_store, &node, NULL);
 		gtk_tree_store_set (private->tree_store, &node,
@@ -1859,7 +1737,7 @@ fr_window_update_dir_tree (FrWindow *window)
 
 	/**/
 
-	icon = get_mime_type_icon (window, MIME_TYPE_DIRECTORY);
+	icon = g_content_type_get_symbolic_icon (MIME_TYPE_DIRECTORY);
 	for (guint i = 0; i < dirs->len; i++) {
 		char        *dir = g_ptr_array_index (dirs, i);
 		char        *parent_dir;
@@ -1918,7 +1796,7 @@ fr_window_update_file_list (FrWindow *window,
 
 		if (private->archive_new) {
 			gtk_widget_set_sensitive (private->list_view, TRUE);
-			gtk_widget_show_all (gtk_widget_get_parent (private->list_view));
+			gtk_widget_show (gtk_widget_get_parent (private->list_view));
 		}
 		else {
 			gtk_widget_set_sensitive (private->list_view, FALSE);
@@ -1929,7 +1807,7 @@ fr_window_update_file_list (FrWindow *window,
 	}
 	else {
 		gtk_widget_set_sensitive (private->list_view, TRUE);
-		gtk_widget_show_all (gtk_widget_get_parent (private->list_view));
+		gtk_widget_show (gtk_widget_get_parent (private->list_view));
 	}
 
 	if (private->give_focus_to_the_list) {
@@ -1981,16 +1859,6 @@ fr_window_update_file_list (FrWindow *window,
 
 
 static void
-fr_window_set_title (FrWindow   *window,
-		     const char *title)
-{
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	gtk_window_set_title (GTK_WINDOW (window), title);
-	gtk_header_bar_set_title (GTK_HEADER_BAR (private->headerbar), title);
-}
-
-
-static void
 fr_window_update_title (FrWindow *window)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
@@ -1998,15 +1866,15 @@ fr_window_update_title (FrWindow *window)
 	char *name;
 
 	if (! private->archive_present) {
-		fr_window_set_title (window, _("Archive Manager"));
+		gtk_window_set_title (GTK_WINDOW (window), _("File Roller"));
 		return;
 	}
 
-	name = _g_file_get_display_basename (fr_window_get_archive_file (window));
+	name = _g_file_get_display_name (fr_window_get_archive_file (window));
 	title = g_strdup_printf ("%s %s",
 				 name,
 				 window->archive->read_only ? _("[read only]") : "");
-	fr_window_set_title (window, title);
+	gtk_window_set_title (GTK_WINDOW (window), title);
 
 	g_free (title);
 	g_free (name);
@@ -2014,18 +1882,10 @@ fr_window_update_title (FrWindow *window)
 
 
 static gboolean
-location_entry_key_press_event_cb (GtkWidget   *widget,
-				   GdkEventKey *event,
-				   FrWindow    *window)
+location_entry_activate_cb (GtkWidget   *widget,
+			    FrWindow    *window)
 {
-	if ((event->keyval == GDK_KEY_Return)
-	    || (event->keyval == GDK_KEY_KP_Enter)
-	    || (event->keyval == GDK_KEY_ISO_Enter))
-	{
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-		fr_window_go_to_location (window, gtk_entry_get_text (GTK_ENTRY (private->location_entry)), FALSE);
-	}
-
+	fr_window_go_to_location (window, gtk_editable_get_text (GTK_EDITABLE (widget)), FALSE);
 	return FALSE;
 }
 
@@ -2079,193 +1939,57 @@ close_progress_dialog (FrWindow *window,
 	else {
 		if (private->hide_progress_timeout != 0)
 			return;
-		private->hide_progress_timeout = g_timeout_add (HIDE_PROGRESS_TIMEOUT_MSECS,
+		private->hide_progress_timeout = g_timeout_add (HIDE_PROGRESS_DELAY,
 								     real_close_progress_dialog,
 								     window);
 	}
 }
 
 
-static gboolean
-progress_dialog_delete_event (GtkWidget *caller,
-			      GdkEvent  *event,
-			      FrWindow  *window)
-{
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	if (private->stoppable) {
-		fr_window_stop (window);
-		close_progress_dialog (window, TRUE);
-	}
-
-	return TRUE;
-}
-
-
 /* -- open_folder -- */
 
 
-typedef struct {
-	GtkWindow *window;
-	GFile     *folder;
-} OpenFolderData;
-
-
-static OpenFolderData *
-open_folder_data_new (GtkWindow *window,
-		      GFile     *folder)
-{
-	OpenFolderData *data;
-
-	data = g_new (OpenFolderData, 1);
-	data->window = g_object_ref (window);
-	data->folder = g_object_ref (folder);
-
-	return data;
-}
-
-
 static void
-open_folder_data_free (OpenFolderData *data)
+open_folder_async (FrWindow   *window,
+		   GFile      *folder,
+		   GList      *files,
+		   GFunc       callback,
+		   gpointer    user_data)
 {
-	_g_object_unref (data->window);
-	_g_object_unref (data->folder);
-	g_free (data);
-}
-
-
-static void
-show_folder (GtkWindow *parent_window,
-	     GFile     *folder)
-{
-	GError *error = NULL;
-	char   *uri;
-
-	uri = g_file_get_uri (folder);
-	if (! gtk_show_uri_on_window (parent_window, uri, GDK_CURRENT_TIME, &error))
-	{
-		GtkWidget *d;
-		char      *utf8_name;
-		char      *message;
-
-		utf8_name = _g_file_get_display_basename (folder);
-		message = g_strdup_printf (_("Could not display the folder “%s”"), utf8_name);
-		g_free (utf8_name);
-
-		d = _gtk_error_dialog_new (parent_window,
-					   GTK_DIALOG_MODAL,
-					   NULL,
-					   message,
-					   "%s",
-					   error->message);
-		gtk_dialog_run (GTK_DIALOG (d));
-		gtk_widget_destroy (d);
-
-		g_free (message);
-		g_clear_error (&error);
-	}
-
-	g_free (uri);
-}
-
-
-static void
-file_manager_show_items_cb (GObject      *source_object,
-			    GAsyncResult *res,
-			    gpointer      user_data)
-{
-	OpenFolderData *data = user_data;
-	GDBusProxy     *proxy;
-	GVariant       *values;
-	GError         *error = NULL;
-
-	proxy = G_DBUS_PROXY (source_object);
-	values = g_dbus_proxy_call_finish (proxy, res, &error);
-	if (values == NULL) {
-		show_folder (data->window, data->folder);
-		g_clear_error (&error);
-	}
-
-	if (values != NULL)
-		g_variant_unref (values);
-	g_object_unref (proxy);
-	open_folder_data_free (data);
-}
-
-
-static void
-open_folder (GtkWindow    *parent_window,
-	     GFile        *folder,
-	     GList        *files)
-{
-	GDBusConnection *connection;
-	GError          *error = NULL;
-
-	if (folder == NULL)
+	if (folder == NULL) {
+		callback (window, user_data);
 		return;
+	}
 
-	/* only use ShowItems if its a single file to avoid Nautilus to open
+	/* Only use ShowItems if its a single file to avoid Nautilus to open
 	 * multiple windows */
 
 	if ((files == NULL) || (files->next != NULL)) {
-		show_folder (parent_window, folder);
-		return;
+		_gtk_show_folder (GTK_WINDOW (window), folder, callback, user_data);
 	}
-
-	connection = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, &error);
-	if (connection != NULL) {
-		GDBusProxy *proxy;
-
-		proxy = g_dbus_proxy_new_sync (connection,
-					       G_DBUS_PROXY_FLAGS_NONE,
-					       NULL,
-					       "org.freedesktop.FileManager1",
-					       "/org/freedesktop/FileManager1",
-					       "org.freedesktop.FileManager1",
-					       NULL,
-					       &error);
-
-		if (proxy != NULL) {
-			static int   sequence = 0;
-			char       **uris;
-			char        *startup_id;
-
-			uris = g_new (char *, 2);
-			uris[0] = g_file_get_uri ((GFile *) files->data);
-			uris[1] = NULL;
-
-			startup_id = g_strdup_printf ("%s-%lu-%s-%s-%d_TIME%lu",
-						      g_get_prgname (),
-						      (unsigned long) getpid (),
-						      g_get_host_name (),
-						      "org.freedesktop.FileManager1",
-						      sequence++,
-						      (unsigned long) g_get_real_time ());
-
-			g_dbus_proxy_call (proxy,
-					   "ShowItems",
-					   g_variant_new ("(^ass)", uris, startup_id),
-					   G_DBUS_CALL_FLAGS_NONE,
-					   G_MAXINT,
-					   NULL,
-					   file_manager_show_items_cb,
-					   open_folder_data_new (parent_window, folder));
-
-			g_free (startup_id);
-			g_strfreev (uris);
-
-			return;
-		}
+	else {
+		_gtk_show_file_in_container (GTK_WINDOW (window), (GFile *) files->data, callback, user_data);
 	}
-
-	show_folder (parent_window, folder);
 }
 
 
 static void
-fr_window_view_extraction_destination_folder (FrWindow *window)
+fr_window_view_extraction_destination_folder (FrWindow *window, GFunc callback, gpointer user_data)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	open_folder (GTK_WINDOW (window), private->last_extraction_destination, private->last_extraction_files_first_level);
+	open_folder_async (
+		window,
+		private->last_extraction_destination,
+		private->last_extraction_files_first_level,
+		callback,
+		user_data
+	);
+}
+
+
+static void
+progress_dialog_response__open_folder_cb (FrWindow  *window) {
+	close_progress_dialog (window, TRUE);
 }
 
 
@@ -2293,13 +2017,12 @@ progress_dialog_response (GtkDialog *dialog,
 		break;
 	case DIALOG_RESPONSE_OPEN_ARCHIVE:
 		new_window = fr_window_new ();
-		gtk_widget_show (new_window);
+		gtk_window_present (GTK_WINDOW (new_window));
 		fr_window_archive_open (FR_WINDOW (new_window), saved_file, GTK_WINDOW (new_window));
 		close_progress_dialog (window, TRUE);
 		break;
 	case DIALOG_RESPONSE_OPEN_DESTINATION_FOLDER:
-		fr_window_view_extraction_destination_folder (window);
-		close_progress_dialog (window, TRUE);
+		fr_window_view_extraction_destination_folder (window, (GFunc) progress_dialog_response__open_folder_cb, NULL);
 		break;
 	default:
 		break;
@@ -2318,7 +2041,7 @@ get_action_description (FrWindow *window,
 	char *message;
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
 
-	basename = _g_file_get_display_basename (file);
+	basename = _g_file_get_display_name (file);
 
 	message = NULL;
 	switch (action) {
@@ -2549,28 +2272,26 @@ create_the_progress_dialog (FrWindow *window)
 
 	builder = gtk_builder_new_from_resource (FILE_ROLLER_RESOURCE_UI_PATH "progress-dialog.ui");
 	use_header_bar = _gtk_settings_get_dialogs_use_header ();
-	dialog = g_object_new (GTK_TYPE_DIALOG, "use-header-bar", use_header_bar, NULL);
-	gtk_box_pack_end (GTK_BOX (gtk_dialog_get_content_area (GTK_DIALOG (dialog))),
-			  _gtk_builder_get_widget (builder, "progress_dialog_content"),
-			  TRUE, TRUE, 0);
+	dialog = g_object_new (GTK_TYPE_DIALOG,
+			       "use-header-bar", use_header_bar,
+			       "default-width", PROGRESS_DIALOG_DEFAULT_WIDTH,
+			       NULL);
+	_gtk_box_pack_end (GTK_BOX (gtk_dialog_get_content_area (GTK_DIALOG (dialog))),
+			   _gtk_builder_get_widget (builder, "progress_dialog_content"),
+			   TRUE,
+			   TRUE);
 	gtk_dialog_set_default_response (GTK_DIALOG (dialog), GTK_RESPONSE_OK);
 	gtk_window_set_title (GTK_WINDOW (dialog), title);
 	gtk_window_set_transient_for (GTK_WINDOW (dialog), parent);
 	gtk_window_set_modal (GTK_WINDOW (dialog), (flags & GTK_DIALOG_MODAL));
 	gtk_window_set_destroy_with_parent (GTK_WINDOW (dialog), (flags & GTK_DIALOG_DESTROY_WITH_PARENT));
-	g_object_weak_ref (G_OBJECT (dialog), (GWeakNotify) g_object_unref, builder);
+	g_object_weak_ref (G_OBJECT (dialog), _g_object_unref_on_weak_notify, builder);
 
 	_gtk_dialog_add_to_window_group (GTK_DIALOG (dialog));
 
 	gtk_dialog_add_buttons (GTK_DIALOG (dialog),
 				_GTK_LABEL_CANCEL, GTK_RESPONSE_CANCEL,
 				NULL);
-
-	if (use_header_bar) {
-		GtkWidget *header_bar = gtk_dialog_get_header_bar (GTK_DIALOG (dialog));
-		GtkWidget *cancel_button = gtk_dialog_get_widget_for_response (GTK_DIALOG (dialog), GTK_RESPONSE_CANCEL);
-		gtk_container_child_set (GTK_CONTAINER (header_bar), cancel_button, "pack-type", GTK_PACK_END, NULL);
-	}
 
 	private->progress_dialog = dialog;
 	private->pd_action = _gtk_builder_get_widget (builder, "action_label");
@@ -2588,10 +2309,6 @@ create_the_progress_dialog (FrWindow *window)
 	g_signal_connect (GTK_DIALOG (private->progress_dialog),
 			  "response",
 			  G_CALLBACK (progress_dialog_response),
-			  window);
-	g_signal_connect (GTK_DIALOG (private->progress_dialog),
-			  "delete_event",
-			  G_CALLBACK (progress_dialog_delete_event),
 			  window);
 }
 
@@ -2642,19 +2359,23 @@ open_progress_dialog (FrWindow *window,
 		return;
 
 	create_the_progress_dialog (window);
-	if (open_now)
+	if (open_now) {
 		display_progress_dialog (window);
-	else
-		private->progress_timeout = g_timeout_add (PROGRESS_TIMEOUT_MSECS,
-								display_progress_dialog,
-								window);
+	}
+	else {
+		private->progress_timeout = g_timeout_add (
+			SHOW_PROGRESS_DELAY,
+			display_progress_dialog,
+			window
+		);
+	}
 }
 
 
 static void
 fr_archive_progress_cb (FrArchive *archive,
-		        double     fraction,
-		        FrWindow  *window)
+			double     fraction,
+			FrWindow  *window)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
 	private->progress_pulse = (fraction < 0.0);
@@ -2720,9 +2441,18 @@ fr_window_close_confirmation_dialog (FrWindow  *window,
 				     GtkDialog *dialog)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	gtk_widget_destroy (GTK_WIDGET (dialog));
+	gtk_window_destroy (GTK_WINDOW (dialog));
 	if (private->batch_mode && private->destroy_with_confirmation_dialog)
 		_fr_window_close_after_notification (window);
+}
+
+
+static void
+confirmation_response__open_folder_cb (FrWindow  *window,
+				       gpointer   user_data)
+{
+	GtkDialog *dialog = user_data;
+	fr_window_close_confirmation_dialog (window, dialog);
 }
 
 
@@ -2745,14 +2475,13 @@ confirmation_dialog_response (GtkDialog *dialog,
 
 	case DIALOG_RESPONSE_OPEN_ARCHIVE:
 		new_window = fr_window_new ();
-		gtk_widget_show (new_window);
+		gtk_window_present (GTK_WINDOW (new_window));
 		fr_window_archive_open (FR_WINDOW (new_window), saved_file, GTK_WINDOW (new_window));
 		fr_window_close_confirmation_dialog (window, dialog);
 		break;
 
 	case DIALOG_RESPONSE_OPEN_DESTINATION_FOLDER:
-		fr_window_view_extraction_destination_folder (window);
-		fr_window_close_confirmation_dialog (window, dialog);
+		fr_window_view_extraction_destination_folder (window, (GFunc) confirmation_response__open_folder_cb, dialog);
 		break;
 
 	default:
@@ -2763,32 +2492,16 @@ confirmation_dialog_response (GtkDialog *dialog,
 }
 
 
-static gboolean
-confirmation_dialog_delete_event (GtkWidget *dialog,
-				  GdkEvent  *event,
-				  FrWindow  *window)
-{
-	fr_window_close_confirmation_dialog (window, GTK_DIALOG (dialog));
-	return TRUE;
-}
-
-
 static void
 fr_window_show_confirmation_dialog (FrWindow  *window,
 				    GtkDialog *dialog)
 {
 	close_progress_dialog (window, TRUE);
-
 	g_signal_connect (dialog,
 			  "response",
 			  G_CALLBACK (confirmation_dialog_response),
 			  window);
-	g_signal_connect (dialog,
-			  "delete_event",
-			  G_CALLBACK (confirmation_dialog_delete_event),
-			  window);
-
-	gtk_widget_show (GTK_WIDGET (dialog));
+	gtk_window_present (GTK_WINDOW (dialog));
 }
 
 
@@ -2816,7 +2529,7 @@ fr_window_show_confirmation_dialog_with_open_archive (FrWindow *window)
 	char      *basename;
 	char      *message;
 
-	basename = _g_file_get_display_basename (private->saving_file);
+	basename = _g_file_get_display_name (private->saving_file);
 	/* Translators: %s is a filename */
 	message = g_strdup_printf (_("“%s” created successfully"), basename);
 
@@ -2891,7 +2604,7 @@ error_dialog_response_cb (GtkDialog *dialog,
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
 
 	private->showing_error_dialog = FALSE;
-	gtk_widget_destroy (GTK_WIDGET (dialog));
+	gtk_window_destroy (GTK_WINDOW (dialog));
 
 	if (private->destroy_with_error_dialog) {
 		if (private->batch_mode) {
@@ -2900,7 +2613,7 @@ error_dialog_response_cb (GtkDialog *dialog,
 				       0,
 				       NULL);
 		}
-		gtk_widget_destroy (GTK_WIDGET (window));
+		gtk_window_destroy (GTK_WINDOW (window));
 	}
 }
 
@@ -2921,7 +2634,7 @@ fr_window_show_error_dialog (FrWindow   *window,
 			       0,
 			       error);
 
-		gtk_widget_destroy (GTK_WIDGET (window));
+		gtk_window_destroy (GTK_WINDOW (window));
 
 		return;
 	}
@@ -2937,7 +2650,7 @@ fr_window_show_error_dialog (FrWindow   *window,
 			  window);
 	if (dialog_parent != NULL)
 		gtk_window_set_modal (GTK_WINDOW (dialog), TRUE);
-	gtk_widget_show (dialog);
+	gtk_window_present (GTK_WINDOW (dialog));
 
 	private->showing_error_dialog = TRUE;
 }
@@ -3042,7 +2755,7 @@ _handle_archive_operation_error (FrWindow  *window,
 
 		case FR_ACTION_LOADING_ARCHIVE:
 			dialog_parent = private->load_error_parent_window;
-			utf8_name = _g_file_get_display_basename (private->archive_file);
+			utf8_name = _g_file_get_display_name (private->archive_file);
 			msg = g_strdup_printf (_("Could not open “%s”"), utf8_name);
 			g_free (utf8_name);
 			break;
@@ -3088,6 +2801,7 @@ _handle_archive_operation_error (FrWindow  *window,
 			details = _("Command not found.");
 			break;
 		case FR_ERROR_EXITED_ABNORMALLY:
+		case FR_ERROR_COMMAND_ERROR:
 			details = _("Command exited abnormally.");
 			break;
 		case FR_ERROR_SPAWN:
@@ -3118,6 +2832,23 @@ static void fr_window_archive_list (FrWindow *window);
 
 
 static void
+fr_window_update_stack_content (FrWindow *window)
+{
+	FrWindowPrivate *private = fr_window_get_instance_private (window);
+	gboolean no_archive = (window->archive == NULL) || ! private->archive_present;
+	gboolean loading_archive = private->action == FR_ACTION_LOADING_ARCHIVE;
+	gtk_stack_set_visible_child_name (GTK_STACK (private->content_stack),
+		no_archive ? (loading_archive ? LOADING_ARCHIVE : EMPTY_STATUS)
+		: ARCHIVE_CONTENT
+	);
+	if (no_archive)
+		gtk_widget_add_css_class (private->headerbar, "flat");
+	else
+		gtk_widget_remove_css_class (private->headerbar, "flat");
+}
+
+
+static void
 _archive_operation_completed (FrWindow *window,
 			      FrAction  action,
 			      GError   *error)
@@ -3139,6 +2870,7 @@ _archive_operation_completed (FrWindow *window,
 		return;
 
 	operation_canceled = g_error_matches (error, FR_ERROR, FR_ERROR_STOPPED);
+	private->action = FR_ACTION_NONE;
 
 	switch (action) {
 	case FR_ACTION_CREATING_NEW_ARCHIVE:
@@ -3151,6 +2883,7 @@ _archive_operation_completed (FrWindow *window,
 			fr_window_update_title (window);
 			fr_window_update_sensitivity (window);
 		}
+		fr_window_update_stack_content (window);
 		break;
 
 	case FR_ACTION_LOADING_ARCHIVE:
@@ -3209,6 +2942,7 @@ _archive_operation_completed (FrWindow *window,
 		fr_window_update_title (window);
 		fr_window_go_to_location (window, fr_window_get_current_location (window), TRUE);
 		fr_window_update_dir_tree (window);
+		fr_window_update_stack_content (window);
 
 		if (! private->batch_mode)
 			gtk_window_present (GTK_WINDOW (window));
@@ -3301,6 +3035,8 @@ _archive_operation_started (FrWindow *window,
 					       || private->batch_mode));
 		break;
 	default:
+		if (action == FR_ACTION_LOADING_ARCHIVE)
+			fr_window_update_stack_content (window);
 		open_progress_dialog (window, private->batch_mode);
 		break;
 	}
@@ -3321,7 +3057,7 @@ _archive_operation_started (FrWindow *window,
  */
 static GList *
 get_dir_list_from_path (FrWindow *window,
-	      		char     *path)
+			char     *path)
 {
 	char  *dirname;
 	size_t dirname_l;
@@ -3587,35 +3323,36 @@ fr_window_get_n_selected_files (FrWindow *window)
 /**/
 
 
-static int
-dir_tree_button_press_cb (GtkWidget      *widget,
-			  GdkEventButton *event,
-			  gpointer        data)
+static void
+dir_tree_button_pressed_cb (GtkGestureClick *gesture,
+			    gint             n_press,
+			    gdouble          x,
+			    gdouble          y,
+			    gpointer         user_data)
 {
-	FrWindow         *window = data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
+	FrWindow         *window = user_data;
+	FrWindowPrivate  *private = fr_window_get_instance_private (window);
 	GtkTreeSelection *selection;
-
-	if (event->window != gtk_tree_view_get_bin_window (GTK_TREE_VIEW (private->tree_view)))
-		return FALSE;
+	int               button = gtk_gesture_single_get_current_button (GTK_GESTURE_SINGLE (gesture));
 
 	selection = gtk_tree_view_get_selection (GTK_TREE_VIEW (private->tree_view));
 	if (selection == NULL)
-		return FALSE;
+		return;
 
-	if ((event->type == GDK_BUTTON_PRESS) && (event->button == 3)) {
+	if ((n_press == 1) && (button == GDK_BUTTON_SECONDARY)) {
 		GtkTreePath *path;
 		GtkTreeIter  iter;
+		int	     bx, by;
+
+		gtk_tree_view_convert_widget_to_bin_window_coords (GTK_TREE_VIEW (private->tree_view), x, y, &bx, &by);
 
 		if (gtk_tree_view_get_path_at_pos (GTK_TREE_VIEW (private->tree_view),
-						   event->x, event->y,
-						   &path, NULL, NULL, NULL)) {
-			int wx;
-			int wy;
-
+						   bx, by,
+						   &path, NULL, NULL, NULL))
+		{
 			if (! gtk_tree_model_get_iter (GTK_TREE_MODEL (private->tree_store), &iter, path)) {
 				gtk_tree_path_free (path);
-				return FALSE;
+				return;
 			}
 			gtk_tree_path_free (path);
 
@@ -3624,24 +3361,17 @@ dir_tree_button_press_cb (GtkWidget      *widget,
 				gtk_tree_selection_select_iter (selection, &iter);
 			}
 
-			gtk_tree_view_convert_bin_window_to_widget_coords (GTK_TREE_VIEW (widget), event->x, event->y, &wx, &wy);
-			_gtk_popover_popup_at_position (GTK_POPOVER (private->sidebar_folder_popup_menu), wx, wy);
+			_gtk_popover_popup_at_position (GTK_POPOVER (private->sidebar_folder_popup_menu), x, y);
 		}
 		else
 			gtk_tree_selection_unselect_all (selection);
-
-		return TRUE;
 	}
-	else if ((event->type == GDK_BUTTON_PRESS) && (event->button == 8)) {
+	else if ((n_press == 1) && (button == 8)) {
 		fr_window_go_back (window);
-		return TRUE;
 	}
-	else if ((event->type == GDK_BUTTON_PRESS) && (event->button == 9)) {
+	else if ((n_press == 1) && (button == 9)) {
 		fr_window_go_forward (window);
-		return TRUE;
 	}
-
-	return FALSE;
 }
 
 
@@ -3771,41 +3501,37 @@ row_activated_cb (GtkTreeView       *tree_view,
 }
 
 
-static int
-file_button_press_cb (GtkWidget      *widget,
-		      GdkEventButton *event,
-		      gpointer        data)
+static void
+list_view_button_pressed_cb (GtkGestureClick *gesture,
+			     gint             n_press,
+			     gdouble          x,
+			     gdouble          y,
+			     gpointer         user_data)
 {
-	FrWindow         *window = data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
+	FrWindow         *window = user_data;
+	FrWindowPrivate  *private = fr_window_get_instance_private (window);
 	GtkTreeSelection *selection;
-
-	if (event->window != gtk_tree_view_get_bin_window (GTK_TREE_VIEW (private->list_view)))
-		return FALSE;
+	int               button = gtk_gesture_single_get_current_button (GTK_GESTURE_SINGLE (gesture));
 
 	selection = gtk_tree_view_get_selection (GTK_TREE_VIEW (private->list_view));
 	if (selection == NULL)
-		return FALSE;
+		return;
 
-	if (private->path_clicked != NULL) {
-		gtk_tree_path_free (private->path_clicked);
-		private->path_clicked = NULL;
-	}
-
-	if ((event->type == GDK_BUTTON_PRESS) && (event->button == 3)) {
+	if ((n_press == 1) && (button == GDK_BUTTON_SECONDARY)) {
 		GtkTreePath *path;
 		GtkTreeIter  iter;
-		int          n_selected;
-		int wx;
-		int wy;
+		int	     n_selected;
+		int          bx, by;
+
+		gtk_tree_view_convert_widget_to_bin_window_coords (GTK_TREE_VIEW (private->list_view), x, y, &bx, &by);
 
 		if (gtk_tree_view_get_path_at_pos (GTK_TREE_VIEW (private->list_view),
-						   event->x, event->y,
-						   &path, NULL, NULL, NULL)) {
-
+						   bx, by,
+						   &path, NULL, NULL, NULL))
+		{
 			if (! gtk_tree_model_get_iter (GTK_TREE_MODEL (private->list_store), &iter, path)) {
 				gtk_tree_path_free (path);
-				return FALSE;
+				return;
 			}
 			gtk_tree_path_free (path);
 
@@ -3817,271 +3543,32 @@ file_button_press_cb (GtkWidget      *widget,
 		else
 			gtk_tree_selection_unselect_all (selection);
 
-		gtk_tree_view_convert_bin_window_to_widget_coords (GTK_TREE_VIEW (private->list_view), event->x, event->y, &wx, &wy);
 		n_selected = fr_window_get_n_selected_files (window);
 		if ((n_selected == 1) && selection_has_a_dir (window))
-			_gtk_popover_popup_at_position (GTK_POPOVER (private->folder_popup_menu), wx, wy);
+			_gtk_popover_popup_at_position (GTK_POPOVER (private->folder_popup_menu), x, y);
 		else
-			_gtk_popover_popup_at_position (GTK_POPOVER (private->file_popup_menu), wx, wy);
-		return TRUE;
+			_gtk_popover_popup_at_position (GTK_POPOVER (private->file_popup_menu), x, y);
 	}
-	else if ((event->type == GDK_BUTTON_PRESS) && (event->button == 1)) {
-		GtkTreePath *path = NULL;
-
-		if (! gtk_tree_view_get_path_at_pos (GTK_TREE_VIEW (private->list_view),
-						     event->x, event->y,
-						     &path, NULL, NULL, NULL)) {
-			gtk_tree_selection_unselect_all (selection);
-		}
-
-		if (private->path_clicked != NULL) {
-			gtk_tree_path_free (private->path_clicked);
-			private->path_clicked = NULL;
-		}
-
-		if (path != NULL) {
-			private->path_clicked = gtk_tree_path_copy (path);
-			gtk_tree_path_free (path);
-		}
-
-		return FALSE;
-	}
-	else if ((event->type == GDK_BUTTON_PRESS) && (event->button == 8)) {
-		// go back
+	else if ((n_press == 1) && (button == 8)) {
 		fr_window_go_back (window);
-		return TRUE;
 	}
-	else if ((event->type == GDK_BUTTON_PRESS) && (event->button == 9)) {
-		// go forward
+	else if ((n_press == 1) && (button == 9)) {
 		fr_window_go_forward (window);
-		return TRUE;
 	}
-
-	return FALSE;
-}
-
-
-static int
-file_button_release_cb (GtkWidget      *widget,
-			GdkEventButton *event,
-			gpointer        data)
-{
-	FrWindow         *window = data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GtkTreeSelection *selection;
-
-	if (event->window != gtk_tree_view_get_bin_window (GTK_TREE_VIEW (private->list_view)))
-		return FALSE;
-
-	selection = gtk_tree_view_get_selection (GTK_TREE_VIEW (private->list_view));
-	if (selection == NULL)
-		return FALSE;
-
-	if (private->path_clicked == NULL)
-		return FALSE;
-
-	if ((event->type == GDK_BUTTON_RELEASE)
-	    && (event->button == 1)
-	    && (private->path_clicked != NULL)) {
-		GtkTreePath *path = NULL;
-
-		if (gtk_tree_view_get_path_at_pos (GTK_TREE_VIEW (private->list_view),
-						   event->x, event->y,
-						   &path, NULL, NULL, NULL)) {
-
-			if ((gtk_tree_path_compare (private->path_clicked, path) == 0)
-			    && private->single_click
-			    && ! ((event->state & GDK_CONTROL_MASK) || (event->state & GDK_SHIFT_MASK))) {
-				gtk_tree_view_set_cursor (GTK_TREE_VIEW (widget),
-							  path,
-							  NULL,
-							  FALSE);
-				gtk_tree_view_row_activated (GTK_TREE_VIEW (widget),
-							     path,
-							     NULL);
-			}
-		}
-
-		if (path != NULL)
-			gtk_tree_path_free (path);
-	}
-
-	if (private->path_clicked != NULL) {
-		gtk_tree_path_free (private->path_clicked);
-		private->path_clicked = NULL;
-	}
-
-	return FALSE;
-}
-
-
-static gboolean
-file_motion_notify_callback (GtkWidget *widget,
-			     GdkEventMotion *event,
-			     gpointer user_data)
-{
-	FrWindow    *window = user_data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GdkCursor   *cursor;
-	GtkTreePath *last_hover_path;
-	GtkTreeIter  iter;
-
-	if (! private->single_click)
-		return FALSE;
-
-	if (event->window != gtk_tree_view_get_bin_window (GTK_TREE_VIEW (private->list_view)))
-		return FALSE;
-
-	last_hover_path = private->list_hover_path;
-
-	gtk_tree_view_get_path_at_pos (GTK_TREE_VIEW (widget),
-				       event->x, event->y,
-				       &private->list_hover_path,
-				       NULL, NULL, NULL);
-
-	if (private->list_hover_path != NULL)
-		cursor = gdk_cursor_new_from_name (gtk_widget_get_display (GTK_WIDGET (window)),
-						     "pointer");
-	else
-		cursor = NULL;
-
-	gdk_window_set_cursor (event->window, cursor);
-
-	if (cursor != NULL)
-		g_object_unref (cursor);
-
-	/* only redraw if the hover row has changed */
-	if (!(last_hover_path == NULL && private->list_hover_path == NULL) &&
-	    (!(last_hover_path != NULL && private->list_hover_path != NULL) ||
-	     gtk_tree_path_compare (last_hover_path, private->list_hover_path)))
-	{
-		if (last_hover_path) {
-			gtk_tree_model_get_iter (GTK_TREE_MODEL (private->list_store),
-						 &iter, last_hover_path);
-			gtk_tree_model_row_changed (GTK_TREE_MODEL (private->list_store),
-						    last_hover_path, &iter);
-		}
-
-		if (private->list_hover_path) {
-			gtk_tree_model_get_iter (GTK_TREE_MODEL (private->list_store),
-						 &iter, private->list_hover_path);
-			gtk_tree_model_row_changed (GTK_TREE_MODEL (private->list_store),
-						    private->list_hover_path, &iter);
-		}
-	}
-
-	gtk_tree_path_free (last_hover_path);
-
- 	return FALSE;
-}
-
-
-static gboolean
-file_leave_notify_callback (GtkWidget *widget,
-			    GdkEventCrossing *event,
-			    gpointer user_data)
-{
-	FrWindow    *window = user_data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GtkTreeIter  iter;
-
-	if (private->single_click && (private->list_hover_path != NULL)) {
-		gtk_tree_model_get_iter (GTK_TREE_MODEL (private->list_store),
-					 &iter,
-		                         private->list_hover_path);
-		gtk_tree_model_row_changed (GTK_TREE_MODEL (private->list_store),
-					    private->list_hover_path,
-					    &iter);
-
-		gtk_tree_path_free (private->list_hover_path);
-		private->list_hover_path = NULL;
-	}
-
-	return FALSE;
 }
 
 
 /* -- drag and drop -- */
 
 
-static GList *
-get_file_list_from_selection_data (char *uri_list)
-{
-	GList  *list = NULL;
-	char  **uris;
-
-	if (uri_list == NULL)
-		return NULL;
-
-	uris = g_uri_list_extract_uris (uri_list);
-	for (size_t i = 0; uris[i] != NULL; i++)
-		list = g_list_prepend (list, g_file_new_for_uri (uris[i]));
-	g_strfreev (uris);
-
-	return g_list_reverse (list);
-}
-
-
-static gboolean
-fr_window_drag_motion (GtkWidget      *widget,
-		       GdkDragContext *context,
-		       gint            x,
-		       gint            y,
-		       guint           time,
-		       gpointer        user_data)
-{
-	FrWindow  *window = user_data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-
-	if ((gtk_drag_get_source_widget (context) == private->list_view)
-	    || (gtk_drag_get_source_widget (context) == private->tree_view))
-	{
-		gdk_drag_status (context, 0, time);
-		return FALSE;
-	}
-
-	return TRUE;
-}
-
-
 static void fr_window_paste_from_clipboard_data (FrWindow *window, FrClipboardData *data);
-
-
-static FrClipboardData*
-get_clipboard_data_from_selection_data (FrWindow   *window,
-					const char *data)
-{
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	FrClipboardData  *clipboard_data;
-	char            **uris;
-
-	clipboard_data = fr_clipboard_data_new ();
-
-	uris = g_strsplit (data, "\r\n", -1);
-
-	clipboard_data->file = g_file_new_for_uri (uris[0]);
-	if (private->second_password != NULL)
-		clipboard_data->password = g_strdup (private->second_password);
-	else if (strcmp (uris[1], "") != 0)
-		clipboard_data->password = g_strdup (uris[1]);
-	clipboard_data->op = (strcmp (uris[2], "copy") == 0) ? FR_CLIPBOARD_OP_COPY : FR_CLIPBOARD_OP_CUT;
-	clipboard_data->base_dir = g_strdup (uris[3]);
-	for (size_t i = 4; uris[i] != NULL; i++)
-		if (uris[i][0] != '\0')
-			clipboard_data->files = g_list_prepend (clipboard_data->files, g_strdup (uris[i]));
-	clipboard_data->files = g_list_reverse (clipboard_data->files);
-
-	g_strfreev (uris);
-
-	return clipboard_data;
-}
 
 
 gboolean
 fr_window_create_archive_and_continue (FrWindow   *window,
-			  	       GFile      *file,
-			  	       const char *mime_type,
-			  	       GtkWindow  *error_dialog_parent)
+				       GFile      *file,
+				       const char *mime_type,
+				       GtkWindow  *error_dialog_parent)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
 	gboolean result = FALSE;
@@ -4118,124 +3605,162 @@ _fr_window_get_ask_to_open_destination (FrWindow *window)
 
 
 static void
-new_archive_dialog_response_cb (GtkDialog *dialog,
-				int        response,
-				gpointer   user_data)
+new_archive_get_file_cb (FrNewArchiveDialog *dialog,
+			 GFile              *file,
+			 const char         *mime_type,
+			 gpointer            user_data)
 {
-	FrWindow   *window = user_data;
-	GFile      *file;
-	const char *mime_type;
-	GtkWidget  *archive_window;
-	gboolean    new_window;
-	const char *password;
-	gboolean    encrypt_header;
-	int         volume_size;
+	FrWindow  *window = user_data;
+	gboolean   new_window;
+	GtkWidget *archive_window;
 
-	if ((response == GTK_RESPONSE_CANCEL) || (response == GTK_RESPONSE_DELETE_EVENT)) {
-		gtk_widget_destroy (GTK_WIDGET (dialog));
-		_archive_operation_cancelled (window, FR_ACTION_CREATING_NEW_ARCHIVE);
-		return;
-	}
-
-	file = fr_new_archive_dialog_get_file (FR_NEW_ARCHIVE_DIALOG (dialog), &mime_type);
 	if (file == NULL)
 		return;
 
 	new_window = fr_window_archive_is_present (window) && ! fr_window_is_batch_mode (window);
-	if (new_window)
-		archive_window = fr_window_new ();
-	else
-		archive_window = (GtkWidget *) window;
-
-	password = fr_new_archive_dialog_get_password (FR_NEW_ARCHIVE_DIALOG (dialog));
-	encrypt_header = fr_new_archive_dialog_get_encrypt_header (FR_NEW_ARCHIVE_DIALOG (dialog));
-	volume_size = fr_new_archive_dialog_get_volume_size (FR_NEW_ARCHIVE_DIALOG (dialog));
-
-	fr_window_set_password (FR_WINDOW (archive_window), password);
-	fr_window_set_encrypt_header (FR_WINDOW (archive_window), encrypt_header);
-	fr_window_set_volume_size (FR_WINDOW (archive_window), volume_size);
+	archive_window = new_window ? fr_window_new () : GTK_WIDGET (window);
+	fr_window_set_password (FR_WINDOW (archive_window), fr_new_archive_dialog_get_password (dialog));
+	fr_window_set_encrypt_header (FR_WINDOW (archive_window), fr_new_archive_dialog_get_encrypt_header (dialog));
+	fr_window_set_volume_size (FR_WINDOW (archive_window), fr_new_archive_dialog_get_volume_size (dialog));
 
 	if (fr_window_create_archive_and_continue (FR_WINDOW (archive_window),
 						   file,
 						   mime_type,
 						   GTK_WINDOW (dialog)))
 	{
-		gtk_widget_destroy (GTK_WIDGET (dialog));
+		gtk_window_destroy (GTK_WINDOW (dialog));
 	}
 	else if (new_window)
-		gtk_widget_destroy (archive_window);
-
-	g_object_unref (file);
+		gtk_window_destroy (GTK_WINDOW (archive_window));
 }
 
 
 static void
-fr_window_drag_data_received  (GtkWidget          *widget,
-			       GdkDragContext     *context,
-			       gint                x,
-			       gint                y,
-			       GtkSelectionData   *data,
-			       guint               info,
-			       guint               time,
-			       gpointer            extra_data)
+new_archive_dialog_response_cb (GtkDialog *dialog,
+				int        response,
+				gpointer   user_data)
 {
-	FrWindow  *window = extra_data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GList     *list;
-	gboolean   one_file;
-	gboolean   is_an_archive;
+	FrWindow *window = user_data;
 
-	debug (DEBUG_INFO, "::DragDataReceived -->\n");
-
-	if ((gtk_drag_get_source_widget (context) == private->list_view)
-	    || (gtk_drag_get_source_widget (context) == private->tree_view))
-	{
-		gtk_drag_finish (context, FALSE, FALSE, time);
+	if ((response == GTK_RESPONSE_CANCEL) || (response == GTK_RESPONSE_DELETE_EVENT)) {
+		gtk_window_destroy (GTK_WINDOW (dialog));
+		_archive_operation_cancelled (window, FR_ACTION_CREATING_NEW_ARCHIVE);
 		return;
 	}
 
-	if (! ((gtk_selection_data_get_length (data) >= 0) && (gtk_selection_data_get_format (data) == 8))) {
-		gtk_drag_finish (context, FALSE, FALSE, time);
+	fr_new_archive_dialog_get_file (FR_NEW_ARCHIVE_DIALOG (dialog),
+					new_archive_get_file_cb,
+					user_data);
+}
+
+
+/* Dropped files */
+
+
+typedef struct {
+	FrWindow *window;
+	GList    *file_list;
+} DroppedData;
+
+
+static DroppedData*
+dropped_data_new (FrWindow *window, GList *file_list)
+{
+	DroppedData *data = g_new0 (DroppedData, 1);
+	data->window = g_object_ref (window);
+	data->file_list = _g_object_list_ref (file_list);
+	return data;
+}
+
+
+static void
+dropped_data_free (DroppedData *data)
+{
+	_g_object_unref (data->window);
+	_g_object_list_unref (data->file_list);
+	g_free (data);
+}
+
+
+static void
+dropped_one_archive_dialog_response (GtkDialog *dialog,
+				     int        response_id,
+				     gpointer   user_data)
+{
+	DroppedData *data = user_data;
+
+	if (response_id == DIALOG_RESPONSE_ADD_TO_ARCHIVE)
+		fr_window_archive_add_dropped_items (data->window, data->file_list);
+	else if (response_id == DIALOG_RESPONSE_OPEN_ARCHIVE)
+		fr_window_archive_open (data->window, G_FILE (data->file_list->data), GTK_WINDOW (data->window));
+
+	gtk_window_destroy (GTK_WINDOW (dialog));
+	dropped_data_free (data);
+}
+
+
+static void
+dropped_files_create_archive_dialog_response (GtkDialog *dialog,
+					      int        response_id,
+					      gpointer   user_data)
+{
+	DroppedData *data = user_data;
+	FrWindow    *window = data->window;
+	GList       *list = data->file_list;
+	GFile       *first_file;
+	GFile       *folder;
+	char        *archive_name;
+	GtkWidget   *new_archive_dialog;
+
+	gtk_window_destroy (GTK_WINDOW (dialog));
+	if (response_id != GTK_RESPONSE_YES) {
+		dropped_data_free (data);
 		return;
 	}
 
-	if (private->activity_ref > 0) {
-		gtk_drag_finish (context, FALSE, FALSE, time);
-		return;
-	}
+	fr_window_free_batch_data (window);
+	fr_window_batch_append_action (window,
+				       FR_BATCH_ACTION_ADD,
+				       _g_object_list_ref (list),
+				       (GFreeFunc) _g_object_list_unref);
 
-	gtk_drag_finish (context, TRUE, FALSE, time);
+	first_file = G_FILE (list->data);
+	folder = g_file_get_parent (first_file);
+	if (folder != NULL)
+		fr_window_set_open_default_dir (window, folder);
 
-	if (gtk_selection_data_get_target (data) == XFR_ATOM) {
-		FrClipboardData *dnd_data;
-
-		dnd_data = get_clipboard_data_from_selection_data (window, (char*) gtk_selection_data_get_data (data));
-		dnd_data->current_dir = g_strdup (fr_window_get_current_location (window));
-		fr_window_paste_from_clipboard_data (window, dnd_data);
-
-		return;
-	}
-
-	list = get_file_list_from_selection_data ((char*) gtk_selection_data_get_data (data));
-	if (list == NULL) {
-		GtkWidget *d;
-
-		d = _gtk_error_dialog_new (GTK_WINDOW (window),
-					   GTK_DIALOG_MODAL,
-					   NULL,
-					   _("Could not perform the operation"),
-					   NULL);
-		gtk_dialog_run (GTK_DIALOG (d));
-		gtk_widget_destroy(d);
-
- 		return;
-	}
-
-	one_file = (list->next == NULL);
-	if (one_file)
-		is_an_archive = _g_file_is_archive (G_FILE (list->data));
+	if ((list->next != NULL) && (folder != NULL))
+		archive_name = g_file_get_basename (folder);
 	else
-		is_an_archive = FALSE;
+		archive_name = g_file_get_basename (first_file);
+
+	new_archive_dialog = fr_new_archive_dialog_new (_("New Archive"),
+							GTK_WINDOW (window),
+							FR_NEW_ARCHIVE_ACTION_SAVE_AS,
+							fr_window_get_open_default_dir (window),
+							archive_name,
+							NULL);
+	gtk_window_set_modal (GTK_WINDOW (new_archive_dialog), TRUE);
+	g_signal_connect (GTK_DIALOG (new_archive_dialog),
+			  "response",
+			  G_CALLBACK (new_archive_dialog_response_cb),
+			  window);
+	fr_new_archive_dialog_show_options (FR_NEW_ARCHIVE_DIALOG (new_archive_dialog));
+
+	g_free (archive_name);
+	_g_object_unref (folder);
+
+	dropped_data_free (data);
+}
+
+
+static void
+fr_window_on_dropped_files (FrWindow *window,
+			    GList    *list /* GFile list */)
+{
+	FrWindowPrivate *private = fr_window_get_instance_private (window);
+	gboolean one_file = (list->next == NULL);
+	gboolean is_an_archive = one_file ? _g_file_is_archive (G_FILE (list->data)) : FALSE;
 
 	if (private->archive_present
 	    && (window->archive != NULL)
@@ -4243,556 +3768,78 @@ fr_window_drag_data_received  (GtkWidget          *widget,
 	    && fr_archive_is_capable_of (window->archive, FR_ARCHIVE_CAN_STORE_MANY_FILES))
 	{
 		if (one_file && is_an_archive) {
-			GtkWidget *d;
-			gint       r;
+			GtkWidget *dialog;
 
-			d = _gtk_message_dialog_new (GTK_WINDOW (window),
-						     GTK_DIALOG_MODAL,
-						     _("Do you want to add this file to the current archive or open it as a new archive?"),
-						     NULL,
-						     _GTK_LABEL_CANCEL, GTK_RESPONSE_CANCEL,
-						     _GTK_LABEL_ADD, 0,
-						     _GTK_LABEL_OPEN, 1,
-						     NULL);
-
-			gtk_dialog_set_default_response (GTK_DIALOG (d), 2);
-
-			r = gtk_dialog_run (GTK_DIALOG (d));
-			gtk_widget_destroy (GTK_WIDGET (d));
-
-			if (r == 0)  /* Add */
-				fr_window_archive_add_dropped_items (window, list);
-			else if (r == 1)  /* Open */
-				fr_window_archive_open (window, G_FILE (list->data), GTK_WINDOW (window));
- 		}
- 		else
+			dialog = _gtk_message_dialog_new (GTK_WINDOW (window),
+							  GTK_DIALOG_MODAL,
+							  _("Do you want to add this file to the current archive or open it as a new archive?"),
+							  NULL,
+							  _GTK_LABEL_CANCEL, GTK_RESPONSE_CANCEL,
+							  _GTK_LABEL_ADD, DIALOG_RESPONSE_ADD_TO_ARCHIVE,
+							  _GTK_LABEL_OPEN, DIALOG_RESPONSE_OPEN_ARCHIVE,
+							  NULL);
+			gtk_dialog_set_default_response (GTK_DIALOG (dialog), DIALOG_RESPONSE_OPEN_ARCHIVE);
+			g_signal_connect (GTK_DIALOG (dialog),
+					  "response",
+					  G_CALLBACK (dropped_one_archive_dialog_response),
+					  dropped_data_new (window, list));
+			gtk_window_present (GTK_WINDOW (dialog));
+		}
+		else
 			fr_window_archive_add_dropped_items (window, list);
 	}
 	else {
 		if (one_file && is_an_archive)
 			fr_window_archive_open (window, G_FILE (list->data), GTK_WINDOW (window));
 		else {
-			GtkWidget *d;
-			int        r;
+			GtkWidget *dialog;
 
-			d = _gtk_message_dialog_new (GTK_WINDOW (window),
-						     GTK_DIALOG_MODAL,
-						     _("Do you want to create a new archive with these files?"),
-						     NULL,
-						     _GTK_LABEL_CANCEL, GTK_RESPONSE_CANCEL,
-						     _("Create _Archive"), GTK_RESPONSE_YES,
-						     NULL);
+			dialog = _gtk_message_dialog_new (GTK_WINDOW (window),
+							  GTK_DIALOG_MODAL,
+							  _("Do you want to create a new archive with these files?"),
+							  NULL,
+							  _GTK_LABEL_CANCEL, GTK_RESPONSE_CANCEL,
+							  _("Create _Archive"), GTK_RESPONSE_YES,
+							  NULL);
 
-			gtk_dialog_set_default_response (GTK_DIALOG (d), GTK_RESPONSE_YES);
-			r = gtk_dialog_run (GTK_DIALOG (d));
-			gtk_widget_destroy (GTK_WIDGET (d));
-
-			if (r == GTK_RESPONSE_YES) {
-				GFile     *first_file;
-				GFile     *folder;
-				char      *archive_name;
-				GtkWidget *dialog;
-
-				fr_window_free_batch_data (window);
-				fr_window_batch_append_action (window,
-							       FR_BATCH_ACTION_ADD,
-							       _g_object_list_ref (list),
-							       (GFreeFunc) _g_object_list_unref);
-
-				first_file = G_FILE (list->data);
-				folder = g_file_get_parent (first_file);
-				if (folder != NULL)
-					fr_window_set_open_default_dir (window, folder);
-
-				if ((list->next != NULL) && (folder != NULL))
-					archive_name = g_file_get_basename (folder);
-				else
-					archive_name = g_file_get_basename (first_file);
-
-				dialog = fr_new_archive_dialog_new (_("New Archive"),
-								    GTK_WINDOW (window),
-								    FR_NEW_ARCHIVE_ACTION_SAVE_AS,
-								    fr_window_get_open_default_dir (window),
-								    archive_name,
-								    NULL);
-				gtk_window_set_modal (GTK_WINDOW (dialog), TRUE);
-				g_signal_connect (GTK_DIALOG (dialog),
-						  "response",
-						  G_CALLBACK (new_archive_dialog_response_cb),
-						  window);
-				gtk_window_present (GTK_WINDOW (dialog));
-
-				g_free (archive_name);
-				_g_object_unref (folder);
-			}
+			gtk_dialog_set_default_response (GTK_DIALOG (dialog), GTK_RESPONSE_YES);
+			g_signal_connect (GTK_DIALOG (dialog),
+					  "response",
+					  G_CALLBACK (dropped_files_create_archive_dialog_response),
+					  dropped_data_new (window, list));
+			gtk_window_present (GTK_WINDOW (dialog));
 		}
 	}
-
-	_g_object_list_unref (list);
-
-	debug (DEBUG_INFO, "::DragDataReceived <--\n");
 }
 
 
 static gboolean
-tree_view_drag_begin (GtkWidget          *widget,
-		      GdkDragContext     *context,
-		      GtkTreeModel	 *tree_model,
-		      int		  filename_column,
-		      gpointer            data)
-{
-	FrWindow         *window = data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GtkTreeSelection *selection;
-	GtkTreeIter       iter;
-	GList            *selected_tree_paths;
-	char             *xds_filename;
-
-	debug (DEBUG_INFO, "::DragBegin -->\n");
-
-	if (private->activity_ref > 0)
-		return FALSE;
-
-	if (private->path_clicked != NULL) {
-		gtk_tree_path_free (private->path_clicked);
-		private->path_clicked = NULL;
-	}
-
-	_g_clear_object (&private->drag_destination_folder);
-
-	g_free (private->drag_base_dir);
-	private->drag_base_dir = NULL;
-
-	selection = gtk_tree_view_get_selection (GTK_TREE_VIEW (widget));
-	selected_tree_paths = gtk_tree_selection_get_selected_rows (selection, NULL);
-
-	if (gtk_tree_model_get_iter (tree_model,
-				     &iter,
-				     (GtkTreePath *) selected_tree_paths->data))
-	{
-		gtk_tree_model_get (tree_model,
-				    &iter,
-				    filename_column, &xds_filename,
-				    -1);
-	}
-	else
-		xds_filename = g_strdup (XDS_FILENAME);
-
-	gdk_property_change (gdk_drag_context_get_source_window (context),
-			     XDS_ATOM, TEXT_ATOM,
-			     8, GDK_PROP_MODE_REPLACE,
-			     (guchar *) xds_filename,
-			     strlen (xds_filename));
-
-	g_free (xds_filename);
-	g_list_free_full (selected_tree_paths, (GDestroyNotify) gtk_tree_path_free);
-
-	return TRUE;
-}
-
-
-static void
-file_list_drag_begin (GtkWidget          *widget,
-		      GdkDragContext     *context,
-		      gpointer            data)
+fr_window_on_drop (GtkDropTarget *target,
+		   const GValue  *value,
+		   double         x,
+		   double         y,
+		   gpointer       data)
 {
 	FrWindow *window = data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	tree_view_drag_begin(widget, context,
-	                     GTK_TREE_MODEL(private->list_store),
-			     COLUMN_NAME, data);
-	return;
-}
 
-
-static void
-folde_tree_drag_begin (GtkWidget          *widget,
-		       GdkDragContext     *context,
-		       gpointer            data)
-{
-	FrWindow *window = data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	tree_view_drag_begin(widget, context,
-	                     GTK_TREE_MODEL(private->tree_store),
-			     TREE_COLUMN_NAME, data);
-	return;
-}
-
-
-static void
-file_list_drag_end (GtkWidget      *widget,
-		    GdkDragContext *context,
-		    gpointer        data)
-{
-	FrWindow *window = data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-
-	debug (DEBUG_INFO, "::DragEnd -->\n");
-
-	gdk_property_delete (gdk_drag_context_get_source_window (context), XDS_ATOM);
-
-	if (private->drag_error != NULL) {
-		_gtk_error_dialog_run (GTK_WINDOW (window),
-				       _("Extraction not performed"),
-				       "%s",
-				       private->drag_error->message);
-		g_clear_error (&private->drag_error);
+	GList *file_list = NULL;
+	if (G_VALUE_HOLDS (value, G_TYPE_FILE)) {
+		GFile *file = g_value_get_object (value);
+		file_list = g_list_append (NULL, file);
 	}
-	else if (private->drag_destination_folder != NULL) {
-		_g_string_list_free (private->drag_file_list);
-		private->drag_file_list = NULL;
+	else if (G_VALUE_HOLDS (value, GDK_TYPE_FILE_LIST)) {
+		GSList *slist = g_value_get_boxed (value);
+		for (GSList *sscan = slist; sscan; sscan = sscan->next) {
+			file_list = g_list_prepend (file_list, sscan->data);
+		}
+		file_list = g_list_reverse (file_list);
 	}
-
-	debug (DEBUG_INFO, "::DragEnd <--\n");
-}
-
-
-/* The following three functions taken from bugzilla
- * (http://bugzilla.gnome.org/attachment.cgi?id=49362&action=view)
- * Author: Christian Neumair
- * Copyright: 2005 Free Software Foundation, Inc
- * License: GPL */
-static char *
-get_xds_atom_value (GdkDragContext *context)
-{
-	char *data = NULL;
-	char *ret;
-	int   len;
-
-	g_return_val_if_fail (context != NULL, NULL);
-	g_return_val_if_fail (gdk_drag_context_get_source_window (context) != NULL, NULL);
-
-	if (gdk_property_get (gdk_drag_context_get_source_window (context),
-			      XDS_ATOM, TEXT_ATOM,
-			      0, MAX_XDS_ATOM_VAL_LEN,
-			      FALSE, NULL, NULL, &len,
-			      (unsigned char **) &ret))
-	{
-		data = g_strndup (ret, len);
-		g_free (ret);
-	}
-
-	return data;
-}
-
-
-static gboolean
-context_offers_target (GdkDragContext *context,
-		       GdkAtom target)
-{
-	return (g_list_find (gdk_drag_context_list_targets (context), target) != NULL);
-}
-
-
-static gboolean
-nautilus_xds_dnd_is_valid_xds_context (GdkDragContext *context)
-{
-	gboolean ret = FALSE;
-
-	g_return_val_if_fail (context != NULL, FALSE);
-
-	if (context_offers_target (context, XDS_ATOM)) {
-		char *tmp = get_xds_atom_value (context);
-		ret = (tmp != NULL);
-		g_free (tmp);
-	}
-
-	return ret;
-}
-
-
-static char *
-get_selection_data_from_clipboard_data (FrWindow        *window,
-		      			FrClipboardData *data)
-{
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GString *list;
-	char    *uri;
-	GList   *scan;
-
-	if (data == NULL)
-		return NULL;
-
-	list = g_string_new (NULL);
-
-	uri = g_file_get_uri (fr_archive_get_file (window->archive));
-	g_string_append (list, uri);
-	g_free (uri);
-
-	g_string_append (list, "\r\n");
-	if (private->password != NULL)
-		g_string_append (list, private->password);
-	g_string_append (list, "\r\n");
-	g_string_append (list, (data->op == FR_CLIPBOARD_OP_COPY) ? "copy" : "cut");
-	g_string_append (list, "\r\n");
-	g_string_append (list, data->base_dir);
-	g_string_append (list, "\r\n");
-	for (scan = data->files; scan; scan = scan->next) {
-		g_string_append (list, scan->data);
-		g_string_append (list, "\r\n");
-	}
-
-	return g_string_free (list, FALSE);
-}
-
-
-/* --  wait_dnd_extraction -- */
-
-
-typedef struct {
-	FrWindow *window;
-	GMainLoop *loop;
-} DndWaitInfo;
-
-
-static gboolean
-extraction_is_finished (gpointer *data)
-{
-	DndWaitInfo *wait_info;
-	wait_info = (DndWaitInfo *) data;
-	FrWindowPrivate *private = fr_window_get_instance_private (wait_info->window);
-
-	return private->dnd_extract_is_running;
-}
-
-
-static void
-notify_extraction_finished (gpointer *data)
-{
-	DndWaitInfo *wait_info;
-	wait_info = (DndWaitInfo *) data;
-
-	if (g_main_loop_is_running (wait_info->loop))
-		g_main_loop_quit (wait_info->loop);
-}
-
-
-static void
-wait_dnd_extraction (FrWindow *window)
-{
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	private->dnd_extract_is_running = TRUE;
-	private->dnd_extract_finished_with_error = FALSE;
-	fr_window_archive_extract (window,
-				   private->drag_file_list,
-				   private->drag_destination_folder,
-				   private->drag_base_dir,
-				   FALSE,
-				   FR_OVERWRITE_ASK,
-				   FALSE,
-				   FALSE);
-
-	DndWaitInfo wait_info = { NULL, NULL };
-	wait_info.loop = g_main_loop_new (NULL, FALSE);
-	wait_info.window = window;
-	g_timeout_add_full (G_PRIORITY_DEFAULT,
-			    500,
-			    (GSourceFunc) extraction_is_finished,
-			    &wait_info,
-			    (GDestroyNotify) notify_extraction_finished);
-
-	g_main_loop_run (wait_info.loop);
-
-	g_main_loop_unref (wait_info.loop);
-	wait_info.loop = NULL;
-	wait_info.window = NULL;
-	private->dnd_extract_is_running = FALSE;
-}
-
-
-static void
-fr_window_folder_tree_drag_data_get (GtkWidget        *widget,
-				     GdkDragContext   *context,
-				     GtkSelectionData *selection_data,
-				     guint             info,
-				     guint             time,
-				     gpointer          user_data)
-{
-	FrWindow *window = user_data;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GList    *file_list;
-	char     *uri;
-	GFile    *destination;
-	GFile    *destination_folder;
-	char     *xds_response;
-
-	debug (DEBUG_INFO, "::DragDataGet -->\n");
-
-	if (private->activity_ref > 0)
-		return;
-
-	file_list = fr_window_get_folder_tree_selection (window, TRUE, NULL);
-	if (file_list == NULL)
-		return;
-
-	if (gtk_selection_data_get_target (selection_data) == XFR_ATOM) {
-		FrClipboardData *tmp;
-		char            *data;
-
-		tmp = fr_clipboard_data_new ();
-		tmp->files = file_list;
-		tmp->op = FR_CLIPBOARD_OP_COPY;
-		tmp->base_dir = g_strdup (fr_window_get_current_location (window));
-
-		data = get_selection_data_from_clipboard_data (window, tmp);
-		gtk_selection_data_set (selection_data, XFR_ATOM, 8, (guchar *) data, strlen (data));
-
-		fr_clipboard_data_unref (tmp);
-		g_free (data);
-
-		return;
-	}
-
-	if (! nautilus_xds_dnd_is_valid_xds_context (context))
-		return;
-
-	uri  = get_xds_atom_value (context);
-	g_return_if_fail(uri != NULL);
-
-	destination = g_file_new_for_uri (uri);
-	destination_folder = g_file_get_parent (destination);
-
-	g_object_unref (destination);
-	g_free (uri);
-
-	/* check whether the extraction can be performed in the destination
-	 * folder */
-
-	g_clear_error (&private->drag_error);
-
-	if (! _g_file_check_permissions (destination_folder, R_OK | W_OK)) {
-		char *display_name;
-
-		display_name = _g_file_get_display_basename (destination_folder);
-		private->drag_error = g_error_new (FR_ERROR, 0, _("You don’t have the right permissions to extract archives in the folder “%s”"), display_name);
-
-		g_free (display_name);
-	}
-
-	if (private->drag_error == NULL) {
-		char *selected_folder;
-
-		_g_object_unref (private->drag_destination_folder);
-		g_free (private->drag_base_dir);
-		_g_string_list_free (private->drag_file_list);
-		private->drag_destination_folder = g_object_ref (destination_folder);
-		selected_folder = fr_window_get_selected_folder_in_tree_view (window);
-		private->drag_base_dir = _g_path_remove_level (selected_folder);
-		private->drag_file_list = file_list;
-
-		wait_dnd_extraction (window);
-
-		g_free (selected_folder);
-	}
-
-	g_object_unref (destination_folder);
-
-	/* sends back the response */
-
-	xds_response = ((private->drag_error == NULL && !private->dnd_extract_finished_with_error) ? "S" : "E");
-	gtk_selection_data_set (selection_data, gtk_selection_data_get_target (selection_data), 8, (guchar *) xds_response, 1);
-
-	private->dnd_extract_finished_with_error = FALSE;
-
-	debug (DEBUG_INFO, "::DragDataGet <--\n");
-
-	return;
-}
-
-
-gboolean
-fr_window_file_list_drag_data_get (FrWindow         *window,
-				   GdkDragContext   *context,
-				   GtkSelectionData *selection_data,
-				   GList            *path_list)
-{
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	char  *uri;
-	char  *xds_response;
-	GFile *destination;
-	GFile *destination_folder;
-
-	debug (DEBUG_INFO, "::DragDataGet -->\n");
-
-	if (private->path_clicked != NULL) {
-		gtk_tree_path_free (private->path_clicked);
-		private->path_clicked = NULL;
-	}
-
-	if (private->activity_ref > 0)
+	else {
 		return FALSE;
-
-	if (gtk_selection_data_get_target (selection_data) == XFR_ATOM) {
-		FrClipboardData *tmp;
-		char            *data;
-
-		tmp = fr_clipboard_data_new ();
-		tmp->files = fr_window_get_file_list_selection (window, TRUE, FALSE, NULL);
-		tmp->op = FR_CLIPBOARD_OP_COPY;
-		tmp->base_dir = g_strdup (fr_window_get_current_location (window));
-
-		data = get_selection_data_from_clipboard_data (window, tmp);
-		gtk_selection_data_set (selection_data, XFR_ATOM, 8, (guchar *) data, strlen (data));
-
-		fr_clipboard_data_unref (tmp);
-		g_free (data);
-
-		return TRUE;
 	}
 
-	if (! nautilus_xds_dnd_is_valid_xds_context (context))
-		return FALSE;
-
-	uri = get_xds_atom_value (context);
-	g_return_val_if_fail (uri != NULL, FALSE);
-
-	destination = g_file_new_for_uri (uri);
-	g_free (uri);
-
-	if (destination == NULL)
-		return FALSE;
-
-	destination_folder = g_file_get_parent (destination);
-	g_object_unref (destination);
-
-	if (destination_folder == NULL)
-		return FALSE;
-
-	/* check whether the extraction can be performed in the destination
-	 * folder */
-
-	g_clear_error (&private->drag_error);
-
-	if (! _g_file_check_permissions (destination_folder, R_OK | W_OK)) {
-		char *display_name;
-
-		display_name = _g_file_get_display_basename (destination_folder);
-		private->drag_error = g_error_new (FR_ERROR, 0, _("You don’t have the right permissions to extract archives in the folder “%s”"), display_name);
-
-		g_free (display_name);
-	}
-
-	if (private->drag_error == NULL) {
-		_g_object_unref (private->drag_destination_folder);
-		g_free (private->drag_base_dir);
-		_g_string_list_free (private->drag_file_list);
-		private->drag_destination_folder = g_object_ref (destination_folder);
-		private->drag_base_dir = g_strdup (fr_window_get_current_location (window));
-		private->drag_file_list = fr_window_get_file_list_from_path_list (window, path_list, NULL);
-
-		wait_dnd_extraction (window);
-	}
-
-	g_object_unref (destination_folder);
-
-	/* sends back the response */
-
-	xds_response = ((private->drag_error == NULL && !private->dnd_extract_finished_with_error) ? "S" : "E");
-	gtk_selection_data_set (selection_data, gtk_selection_data_get_target (selection_data), 8, (guchar *) xds_response, 1);
-
-	private->dnd_extract_finished_with_error = FALSE;
-
-	debug (DEBUG_INFO, "::DragDataGet <--\n");
+	fr_window_on_dropped_files (window, file_list);
+	g_list_free (file_list);
 
 	return TRUE;
 }
@@ -4823,15 +3870,17 @@ fr_window_update_columns_visibility (FrWindow *window)
 
 
 static gboolean
-key_press_cb (GtkWidget   *widget,
-	      GdkEventKey *event,
-	      gpointer     data)
+key_press_cb (GtkEventControllerKey *self,
+	      guint                  keyval,
+	      guint                  keycode,
+	      GdkModifierType        state,
+	      gpointer               user_data)
 {
-	FrWindow *window = data;
+	FrWindow *window = user_data;
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
 	gboolean  retval = GDK_EVENT_PROPAGATE;
-	gboolean  alt;
 	guint     modifiers;
+	gboolean  alt_pressed;
 
 	if (gtk_widget_has_focus (private->location_entry))
 		return GDK_EVENT_PROPAGATE;
@@ -4840,10 +3889,9 @@ key_press_cb (GtkWidget   *widget,
 		return GDK_EVENT_PROPAGATE;
 
 	modifiers = gtk_accelerator_get_default_mod_mask ();
+	alt_pressed = (state & modifiers) == GDK_ALT_MASK;
 
-	alt = (event->state & modifiers) == GDK_MOD1_MASK;
-
-	switch (event->keyval) {
+	switch (keyval) {
 	case GDK_KEY_Escape:
 		fr_window_stop (window);
 		if (private->filter_mode)
@@ -4853,9 +3901,10 @@ key_press_cb (GtkWidget   *widget,
 
 	case GDK_KEY_F10:
 	case GDK_KEY_Menu:
-		if ((event->keyval == GDK_KEY_Menu) ||
-		    ((event->keyval == GDK_KEY_F10) &&
-		     (event->state & modifiers) == GDK_SHIFT_MASK)) {
+		if ((keyval == GDK_KEY_Menu) ||
+		    ((keyval == GDK_KEY_F10) &&
+		     (state & modifiers) == GDK_SHIFT_MASK))
+		{
 			GtkTreeSelection *selection;
 
 			selection = gtk_tree_view_get_selection (GTK_TREE_VIEW (private->list_view));
@@ -4869,7 +3918,7 @@ key_press_cb (GtkWidget   *widget,
 
 	case GDK_KEY_Up:
 	case GDK_KEY_KP_Up:
-		if (alt) {
+		if (alt_pressed) {
 			fr_window_go_up_one_level (window);
 			retval = GDK_EVENT_STOP;
 		}
@@ -4882,7 +3931,7 @@ key_press_cb (GtkWidget   *widget,
 
 	case GDK_KEY_Right:
 	case GDK_KEY_KP_Right:
-		if (alt) {
+		if (alt_pressed) {
 			fr_window_go_forward (window);
 			retval = GDK_EVENT_STOP;
 		}
@@ -4890,7 +3939,7 @@ key_press_cb (GtkWidget   *widget,
 
 	case GDK_KEY_Left:
 	case GDK_KEY_KP_Left:
-		if (alt) {
+		if (alt_pressed) {
 			fr_window_go_back (window);
 			retval = GDK_EVENT_STOP;
 		}
@@ -4898,7 +3947,7 @@ key_press_cb (GtkWidget   *widget,
 
 	case GDK_KEY_Home:
 	case GDK_KEY_KP_Home:
-		if (alt) {
+		if (alt_pressed) {
 			fr_window_go_to_location (window, "/", FALSE);
 			retval = GDK_EVENT_STOP;
 		}
@@ -4927,7 +3976,7 @@ dir_tree_selection_changed_cb (GtkTreeSelection *selection,
 	GtkTreeIter  iter;
 
 	if (gtk_tree_selection_get_selected (selection, NULL, &iter)) {
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
+		FrWindowPrivate *private = fr_window_get_instance_private (window);
 		char *path;
 
 		gtk_tree_model_get (GTK_TREE_MODEL (private->tree_store),
@@ -4951,16 +4000,6 @@ selection_changed_cb (GtkTreeSelection *selection,
 	fr_window_update_sensitivity (window);
 
 	return;
-}
-
-
-static gboolean
-fr_window_delete_event_cb (GtkWidget *caller,
-			   GdkEvent  *event,
-			   FrWindow  *window)
-{
-	fr_window_close (window);
-	return TRUE;
 }
 
 
@@ -5039,8 +4078,13 @@ add_dir_tree_columns (FrWindow    *window,
 	renderer = gtk_cell_renderer_pixbuf_new ();
 	gtk_tree_view_column_pack_start (column, renderer, FALSE);
 	gtk_tree_view_column_set_attributes (column, renderer,
-					     "pixbuf", TREE_COLUMN_ICON,
+					     "gicon", TREE_COLUMN_ICON,
 					     NULL);
+
+	g_value_init (&value, G_TYPE_INT);
+	g_value_set_int (&value, 5);
+	g_object_set_property (G_OBJECT (renderer), "xpad", &value);
+	g_value_unset (&value);
 
 	/* name */
 
@@ -5049,6 +4093,11 @@ add_dir_tree_columns (FrWindow    *window,
 	g_value_init (&value, PANGO_TYPE_ELLIPSIZE_MODE);
 	g_value_set_enum (&value, PANGO_ELLIPSIZE_END);
 	g_object_set_property (G_OBJECT (renderer), "ellipsize", &value);
+	g_value_unset (&value);
+
+	g_value_init (&value, G_TYPE_INT);
+	g_value_set_int (&value, 5);
+	g_object_set_property (G_OBJECT (renderer), "ypad", &value);
 	g_value_unset (&value);
 
 	gtk_tree_view_column_pack_start (column,
@@ -5070,27 +4119,29 @@ static void
 add_file_list_columns (FrWindow    *window,
 		       GtkTreeView *treeview)
 {
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	static char       *titles[] = {NC_("File", "Size"),
-				       NC_("File", "Type"),
-				       NC_("File", "Modified"),
-				       NC_("File", "Location")};
+	FrWindowPrivate   *private = fr_window_get_instance_private (window);
+	static char       *titles[] = {
+		NC_("File", "Size"),
+		NC_("File", "Type"),
+		NC_("File", "Modified"),
+		NC_("File", "Location")
+	};
 	GtkCellRenderer   *renderer;
 	GtkTreeViewColumn *column;
 	GValue             value = { 0, };
-	int                w;
 
 	/* First column. */
 
 	private->filename_column = column = gtk_tree_view_column_new ();
 	gtk_tree_view_column_set_title (column, C_("File", "Name"));
+	gtk_tree_view_column_set_resizable (column, TRUE);
 
 	/* emblem */
 
 	renderer = gtk_cell_renderer_pixbuf_new ();
 	gtk_tree_view_column_pack_end (column, renderer, FALSE);
 	gtk_tree_view_column_set_attributes (column, renderer,
-					     "pixbuf", COLUMN_EMBLEM,
+					     "gicon", COLUMN_EMBLEM,
 					     NULL);
 
 	/* icon */
@@ -5098,18 +4149,28 @@ add_file_list_columns (FrWindow    *window,
 	renderer = gtk_cell_renderer_pixbuf_new ();
 	gtk_tree_view_column_pack_start (column, renderer, FALSE);
 	gtk_tree_view_column_set_attributes (column, renderer,
-					     "pixbuf", COLUMN_ICON,
+					     "gicon", COLUMN_ICON,
 					     NULL);
+
+	g_value_init (&value, G_TYPE_INT);
+	g_value_set_int (&value, 5);
+	g_object_set_property (G_OBJECT (renderer), "xpad", &value);
+	g_value_unset (&value);
 
 	/* name */
 
-	private->single_click = is_single_click_policy (window);
+	private->single_click = FALSE;
 
 	renderer = gtk_cell_renderer_text_new ();
 
 	g_value_init (&value, PANGO_TYPE_ELLIPSIZE_MODE);
 	g_value_set_enum (&value, PANGO_ELLIPSIZE_END);
 	g_object_set_property (G_OBJECT (renderer), "ellipsize", &value);
+	g_value_unset (&value);
+
+	g_value_init (&value, G_TYPE_INT);
+	g_value_set_int (&value, 5);
+	g_object_set_property (G_OBJECT (renderer), "ypad", &value);
 	g_value_unset (&value);
 
 	gtk_tree_view_column_pack_start (column,
@@ -5119,12 +4180,8 @@ add_file_list_columns (FrWindow    *window,
 					     "text", COLUMN_NAME,
 					     NULL);
 
-	gtk_tree_view_column_set_sizing (column, GTK_TREE_VIEW_COLUMN_FIXED);
-	w = g_settings_get_int (private->settings_listing, PREF_LISTING_NAME_COLUMN_WIDTH);
-	if (w <= 0)
-		w = DEFAULT_NAME_COLUMN_WIDTH;
-	gtk_tree_view_column_set_fixed_width (column, w);
 	gtk_tree_view_column_set_resizable (column, TRUE);
+	gtk_tree_view_column_set_expand (column, TRUE);
 	gtk_tree_view_column_set_sort_column_id (column, FR_WINDOW_SORT_BY_NAME);
 	gtk_tree_view_column_set_cell_data_func (column, renderer,
 						 (GtkTreeCellDataFunc) filename_cell_data_func,
@@ -5135,8 +4192,6 @@ add_file_list_columns (FrWindow    *window,
 	/* Other columns */
 
 	for (guint j = 0, i = COLUMN_SIZE; i < NUMBER_OF_COLUMNS; i++, j++) {
-		GValue  value = { 0, };
-
 		renderer = gtk_cell_renderer_text_new ();
 		column = gtk_tree_view_column_new_with_attributes (g_dpgettext2 (NULL, "File", titles[j]),
 								   renderer,
@@ -5144,14 +4199,30 @@ add_file_list_columns (FrWindow    *window,
 								   NULL);
 
 		gtk_tree_view_column_set_sizing (column, GTK_TREE_VIEW_COLUMN_FIXED);
-		gtk_tree_view_column_set_fixed_width (column, OTHER_COLUMNS_WIDTH);
 		gtk_tree_view_column_set_resizable (column, TRUE);
-
+		if (i == COLUMN_SIZE)
+			gtk_tree_view_column_set_fixed_width (column, SIZE_COLUMN_WIDTH);
+		else if (i == COLUMN_TIME)
+			gtk_tree_view_column_set_fixed_width (column, TIME_COLUMN_WIDTH);
+		else
+			gtk_tree_view_column_set_fixed_width (column, OTHER_COLUMN_WIDTH);
+		if (i == COLUMN_PATH)
+			gtk_tree_view_column_set_expand (column, TRUE);
 		gtk_tree_view_column_set_sort_column_id (column, FR_WINDOW_SORT_BY_NAME + 1 + j);
 
 		g_value_init (&value, PANGO_TYPE_ELLIPSIZE_MODE);
 		g_value_set_enum (&value, PANGO_ELLIPSIZE_END);
 		g_object_set_property (G_OBJECT (renderer), "ellipsize", &value);
+		g_value_unset (&value);
+
+		g_value_init (&value, G_TYPE_INT);
+		g_value_set_int (&value, 5);
+		g_object_set_property (G_OBJECT (renderer), "ypad", &value);
+		g_value_unset (&value);
+
+		g_value_init (&value, G_TYPE_INT);
+		g_value_set_int (&value, 5);
+		g_object_set_property (G_OBJECT (renderer), "xpad", &value);
 		g_value_unset (&value);
 
 		gtk_tree_view_append_column (treeview, column);
@@ -5179,9 +4250,9 @@ name_column_sort_func (GtkTreeModel *model,
 		result = strcmp (fdata1->sort_key, fdata2->sort_key);
 	}
 	else {
-        	result = fr_file_data_is_dir (fdata1) ? -1 : 1;
-        	if (sort_order == GTK_SORT_DESCENDING)
-        		result = -1 * result;
+		result = fr_file_data_is_dir (fdata1) ? -1 : 1;
+		if (sort_order == GTK_SORT_DESCENDING)
+			result = -1 * result;
 	}
 
 	return result;
@@ -5206,17 +4277,17 @@ size_column_sort_func (GtkTreeModel *model,
 	gtk_tree_model_get (model, b, COLUMN_FILE_DATA, &fdata2, -1);
 
 	if (fr_file_data_is_dir (fdata1) == fr_file_data_is_dir (fdata2)) {
-        	if (fr_file_data_is_dir (fdata1))
+		if (fr_file_data_is_dir (fdata1))
 			size_difference = fdata1->dir_size - fdata2->dir_size;
-        	else
+		else
 			size_difference = fdata1->size - fdata2->size;
 		result = (size_difference > 0) - (size_difference < 0);
-        }
-        else {
-        	result = fr_file_data_is_dir (fdata1) ? -1 : 1;
-        	if (sort_order == GTK_SORT_DESCENDING)
-        		result = -1 * result;
-        }
+	}
+	else {
+		result = fr_file_data_is_dir (fdata1) ? -1 : 1;
+		if (sort_order == GTK_SORT_DESCENDING)
+			result = -1 * result;
+	}
 
 	return result;
 }
@@ -5239,26 +4310,26 @@ type_column_sort_func (GtkTreeModel *model,
 	gtk_tree_model_get (model, b, COLUMN_FILE_DATA, &fdata2, -1);
 
 	if (fr_file_data_is_dir (fdata1) == fr_file_data_is_dir (fdata2)) {
-        	if (fr_file_data_is_dir (fdata1)) {
-                	result = strcmp (fdata1->sort_key, fdata2->sort_key);
-                	if (sort_order == GTK_SORT_DESCENDING)
-                		result = -1 * result;
-        	}
-        	else {
-        		const char  *desc1, *desc2;
+		if (fr_file_data_is_dir (fdata1)) {
+			result = strcmp (fdata1->sort_key, fdata2->sort_key);
+			if (sort_order == GTK_SORT_DESCENDING)
+				result = -1 * result;
+		}
+		else {
+			const char  *desc1, *desc2;
 
-        		desc1 = g_content_type_get_description (fdata1->content_type);
-        		desc2 = g_content_type_get_description (fdata2->content_type);
-        		result = strcasecmp (desc1, desc2);
-        		if (result == 0)
-        			result = strcmp (fdata1->sort_key, fdata2->sort_key);
-        	}
-        }
-        else {
-        	result = fr_file_data_is_dir (fdata1) ? -1 : 1;
-        	if (sort_order == GTK_SORT_DESCENDING)
-        		result = -1 * result;
-        }
+			desc1 = g_content_type_get_description (fdata1->content_type);
+			desc2 = g_content_type_get_description (fdata2->content_type);
+			result = strcasecmp (desc1, desc2);
+			if (result == 0)
+				result = strcmp (fdata1->sort_key, fdata2->sort_key);
+		}
+	}
+	else {
+		result = fr_file_data_is_dir (fdata1) ? -1 : 1;
+		if (sort_order == GTK_SORT_DESCENDING)
+			result = -1 * result;
+	}
 
 	return result;
 }
@@ -5281,19 +4352,19 @@ time_column_sort_func (GtkTreeModel *model,
 	gtk_tree_model_get (model, b, COLUMN_FILE_DATA, &fdata2, -1);
 
 	if (fr_file_data_is_dir (fdata1) == fr_file_data_is_dir (fdata2)) {
-        	if (fr_file_data_is_dir (fdata1)) {
-                	result = strcmp (fdata1->sort_key, fdata2->sort_key);
-                	if (sort_order == GTK_SORT_DESCENDING)
-                		result = -1 * result;
-        	}
-        	else
-        		result = fdata1->modified - fdata2->modified;
-        }
-        else {
-        	result = fr_file_data_is_dir (fdata1) ? -1 : 1;
-        	if (sort_order == GTK_SORT_DESCENDING)
-        		result = -1 * result;
-        }
+		if (fr_file_data_is_dir (fdata1)) {
+			result = strcmp (fdata1->sort_key, fdata2->sort_key);
+			if (sort_order == GTK_SORT_DESCENDING)
+				result = -1 * result;
+		}
+		else
+			result = fdata1->modified - fdata2->modified;
+	}
+	else {
+		result = fr_file_data_is_dir (fdata1) ? -1 : 1;
+		if (sort_order == GTK_SORT_DESCENDING)
+			result = -1 * result;
+	}
 
 	return result;
 }
@@ -5325,6 +4396,15 @@ path_column_sort_func (GtkTreeModel *model,
 }
 
 
+static gboolean
+fr_window_close_request_cb (GtkWindow *window,
+			    gpointer   user_data)
+{
+	fr_window_close (FR_WINDOW (window));
+	return TRUE;
+}
+
+
 static void
 fr_window_show_cb (GtkWidget *widget,
 		   FrWindow  *window)
@@ -5334,10 +4414,6 @@ fr_window_show_cb (GtkWidget *widget,
 
 	private->view_sidebar = g_settings_get_boolean (private->settings_ui, PREF_UI_VIEW_SIDEBAR);
 	fr_window_set_action_state (window, "view-sidebar", private->view_sidebar);
-
-	gtk_widget_hide (private->filter_bar);
-
-	return;
 }
 
 
@@ -5346,22 +4422,20 @@ fr_window_show_cb (GtkWidget *widget,
 
 static void
 pref_view_folders_changed (GSettings  *settings,
-		  	   const char *key,
-		  	   gpointer    user_data)
+			   const char *key,
+			   gpointer    user_data)
 {
 	FrWindow *window = user_data;
-
 	fr_window_set_folders_visibility (window, g_settings_get_boolean (settings, key));
 }
 
 
 static void
 pref_show_field_changed (GSettings  *settings,
-		  	 const char *key,
-		  	 gpointer    user_data)
+			 const char *key,
+			 gpointer    user_data)
 {
 	FrWindow *window = user_data;
-
 	fr_window_update_columns_visibility (window);
 }
 
@@ -5372,43 +4446,20 @@ pref_list_mode_changed (GSettings  *settings,
 			gpointer    user_data)
 {
 	FrWindow *window = user_data;
-
 	fr_window_set_list_mode (window, g_settings_get_enum (settings, key));
 }
 
 
 static void
 pref_click_policy_changed (GSettings  *settings,
-		  	   const char *key,
-		  	   gpointer    user_data)
+			   const char *key,
+			   gpointer    user_data)
 {
-	FrWindow   *window = user_data;
+	FrWindow        *window = user_data;
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GdkWindow  *win = gtk_tree_view_get_bin_window (GTK_TREE_VIEW (private->list_view));
-	GdkDisplay *display;
 
 	private->single_click = is_single_click_policy (window);
-
-	gdk_window_set_cursor (win, NULL);
-	display = gtk_widget_get_display (GTK_WIDGET (private->list_view));
-	if (display != NULL)
-		gdk_display_flush (display);
-}
-
-
-static void
-theme_changed_cb (GtkIconTheme *theme,
-		  FrWindow     *window)
-{
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	if (private->populating_file_list)
-		return;
-
-	gth_icon_cache_clear (private->list_icon_cache);
-	gth_icon_cache_clear (private->tree_icon_cache);
-
-	fr_window_update_file_list (window, TRUE);
-	fr_window_update_dir_tree (window);
+	gtk_tree_view_set_activate_on_single_click (GTK_TREE_VIEW (private->list_view), private->single_click);
 }
 
 
@@ -5418,23 +4469,23 @@ fr_archive_stoppable_cb (FrArchive *archive,
 			 FrWindow  *window)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
+
 	private->stoppable = stoppable;
 	if (private->progress_dialog != NULL)
 		gtk_dialog_set_response_sensitive (GTK_DIALOG (private->progress_dialog),
 						   GTK_RESPONSE_OK,
 						   stoppable);
-	return;
 }
 
 
 static void
 fr_window_activate_filter (FrWindow *window)
 {
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
+	FrWindowPrivate   *private = fr_window_get_instance_private (window);
 	GtkTreeView       *tree_view = GTK_TREE_VIEW (private->list_view);
 	GtkTreeViewColumn *column;
 
-	gtk_widget_show (private->filter_bar);
+	gtk_search_bar_set_search_mode (GTK_SEARCH_BAR (private->filter_bar), TRUE);
 	private->list_mode = FR_WINDOW_LIST_MODE_FLAT;
 
 	gtk_list_store_clear (private->list_store);
@@ -5452,8 +4503,11 @@ static void
 filter_entry_search_changed_cb (GtkSearchEntry *entry,
 				FrWindow *window)
 {
-	fr_window_activate_filter (window);
+	FrWindowPrivate *private = fr_window_get_instance_private (window);
+	if (private->filter_mode)
+		fr_window_activate_filter (window);
 }
+
 
 static void
 filter_entry_stop_search_cb (GtkSearchEntry *entry,
@@ -5461,6 +4515,7 @@ filter_entry_stop_search_cb (GtkSearchEntry *entry,
 {
 	fr_window_deactivate_filter (window);
 }
+
 
 static void
 fr_window_attach (FrWindow      *window,
@@ -5490,9 +4545,6 @@ fr_window_attach (FrWindow      *window,
 		break;
 	case FR_WINDOW_AREA_CONTENTS:
 		position = 4;
-		if (private->contents != NULL)
-			gtk_widget_destroy (private->contents);
-		private->contents = child;
 		gtk_widget_set_vexpand (child, TRUE);
 		break;
 	case FR_WINDOW_AREA_STATUSBAR:
@@ -5526,9 +4578,20 @@ fr_window_add_accelerators (FrWindow                 *window,
 		const FrAccelerator *acc = accelerators + i;
 
 		_gtk_add_accelerator_for_action (acc->action_name,
-						        acc->accelerator,
-						        NULL);
+						 acc->accelerator,
+						 NULL);
 	}
+}
+
+
+static void
+filter_bar_search_mode_enabled_cb (GObject    *gobject,
+				   GParamSpec *pspec,
+				   gpointer    user_data)
+{
+	FrWindow *window = FR_WINDOW (user_data);
+	FrWindowPrivate *private = fr_window_get_instance_private (window);
+	fr_window_find (window, gtk_search_bar_get_search_mode (GTK_SEARCH_BAR (private->filter_bar)));
 }
 
 
@@ -5537,14 +4600,16 @@ fr_window_construct (FrWindow *window)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
 	GtkWidget          *list_scrolled_window;
-	GtkWidget          *navigation_commands;
-	GtkWidget          *location_bar_content;
 	GtkWidget          *location_box;
-	GtkWidget          *filter_box;
 	GtkWidget          *tree_scrolled_window;
 	GtkWidget          *button;
+	GtkWidget          *content;
 	GtkTreeSelection   *selection;
 	GtkSizeGroup       *header_bar_size_group;
+
+#ifdef DEVELOPMENT_VERSION
+	gtk_style_context_add_class (gtk_widget_get_style_context (GTK_WIDGET (window)), "devel");
+#endif
 
 	/* Create the settings objects */
 
@@ -5557,40 +4622,36 @@ fr_window_construct (FrWindow *window)
 	/* Create the application. */
 
 	private->layout = gtk_grid_new ();
-	gtk_container_add (GTK_CONTAINER (window), private->layout);
-	gtk_widget_show (private->layout);
+	gtk_window_set_child (GTK_WINDOW (window), private->layout);
 
-	gtk_window_set_title (GTK_WINDOW (window), _("Archive Manager"));
+	gtk_window_set_title (GTK_WINDOW (window), _("File Roller"));
 
-	g_signal_connect (window,
-			  "delete_event",
-			  G_CALLBACK (fr_window_delete_event_cb),
+	g_signal_connect (G_OBJECT (window),
+			  "close-request",
+			  G_CALLBACK (fr_window_close_request_cb),
 			  window);
-
 	g_signal_connect (window,
 			  "show",
 			  G_CALLBACK (fr_window_show_cb),
 			  window);
 
-	private->theme_changed_handler_id =
-		g_signal_connect (gtk_icon_theme_get_default (),
-				  "changed",
-				  G_CALLBACK (theme_changed_cb),
-				  window);
-
 	gtk_window_set_default_size (GTK_WINDOW (window),
 				     g_settings_get_int (private->settings_ui, PREF_UI_WINDOW_WIDTH),
 				     g_settings_get_int (private->settings_ui, PREF_UI_WINDOW_HEIGHT));
 
-	g_signal_connect (window,
-			  "key_press_event",
+	GtkEventController *key_controller = gtk_event_controller_key_new ();
+	g_signal_connect (key_controller,
+			  "key-pressed",
 			  G_CALLBACK (key_press_cb),
 			  window);
+	gtk_widget_add_controller (GTK_WIDGET (window), key_controller);
 
 	/* Initialize Data. */
 
 	private->list_mode = private->last_list_mode = g_settings_get_enum (private->settings_listing, PREF_LISTING_LIST_MODE);
 	g_settings_set_boolean (private->settings_listing, PREF_LISTING_SHOW_PATH, (private->list_mode == FR_WINDOW_LIST_MODE_FLAT));
+
+	private->view_sidebar = g_settings_get_boolean (private->settings_ui, PREF_UI_VIEW_SIDEBAR);
 
 	private->history = NULL;
 	private->history_current = NULL;
@@ -5629,8 +4690,6 @@ fr_window_construct (FrWindow *window)
 
 	private->batch_adding_one_file = FALSE;
 
-	private->path_clicked = NULL;
-
 	private->current_view_length = 0;
 
 	private->current_action.type = FR_BATCH_ACTION_NONE;
@@ -5645,23 +4704,22 @@ fr_window_construct (FrWindow *window)
 
 	/* * File list. */
 
-	private->list_store = fr_list_model_new (NUMBER_OF_COLUMNS,
-						      G_TYPE_POINTER,
-						      GDK_TYPE_PIXBUF,
-						      G_TYPE_STRING,
-						      GDK_TYPE_PIXBUF,
-						      G_TYPE_STRING,
-						      G_TYPE_STRING,
-						      G_TYPE_STRING,
-						      G_TYPE_STRING);
+	private->list_store = gtk_list_store_new (NUMBER_OF_COLUMNS,
+						  G_TYPE_POINTER,
+						  G_TYPE_ICON,
+						  G_TYPE_STRING,
+						  G_TYPE_ICON,
+						  G_TYPE_STRING,
+						  G_TYPE_STRING,
+						  G_TYPE_STRING,
+						  G_TYPE_STRING);
 	g_object_set_data (G_OBJECT (private->list_store), "FrWindow", window);
 	private->list_view = gtk_tree_view_new_with_model (GTK_TREE_MODEL (private->list_store));
 
 	add_file_list_columns (window, GTK_TREE_VIEW (private->list_view));
-	gtk_tree_view_set_enable_search (GTK_TREE_VIEW (private->list_view),
-					 TRUE);
-	gtk_tree_view_set_search_column (GTK_TREE_VIEW (private->list_view),
-					 COLUMN_NAME);
+	gtk_tree_view_set_enable_search (GTK_TREE_VIEW (private->list_view), TRUE);
+	gtk_tree_view_set_search_column (GTK_TREE_VIEW (private->list_view), COLUMN_NAME);
+	gtk_tree_view_set_activate_on_single_click (GTK_TREE_VIEW (private->list_view), private->single_click);
 
 	gtk_tree_sortable_set_sort_func (GTK_TREE_SORTABLE (private->list_store),
 					 FR_WINDOW_SORT_BY_NAME, name_column_sort_func,
@@ -5687,47 +4745,48 @@ fr_window_construct (FrWindow *window)
 			  G_CALLBACK (selection_changed_cb),
 			  window);
 	g_signal_connect (GTK_TREE_VIEW (private->list_view),
-			  "row_activated",
+			  "row-activated",
 			  G_CALLBACK (row_activated_cb),
 			  window);
-	g_signal_connect (GTK_TREE_VIEW (private->list_view),
-			  "button_press_event",
-			  G_CALLBACK (file_button_press_cb),
+
+	GtkGesture *gesture_click = gtk_gesture_click_new ();
+	gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (gesture_click), 0);
+	gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (gesture_click), GTK_PHASE_CAPTURE);
+	g_signal_connect (gesture_click,
+			  "pressed",
+			  G_CALLBACK (list_view_button_pressed_cb),
 			  window);
-	g_signal_connect (GTK_TREE_VIEW (private->list_view),
-			  "button_release_event",
-			  G_CALLBACK (file_button_release_cb),
-			  window);
-	g_signal_connect (GTK_TREE_VIEW (private->list_view),
+	gtk_widget_add_controller (GTK_WIDGET (private->list_view), GTK_EVENT_CONTROLLER (gesture_click));
+
+	/*g_signal_connect (GTK_TREE_VIEW (private->list_view),
 			  "motion_notify_event",
 			  G_CALLBACK (file_motion_notify_callback),
 			  window);
 	g_signal_connect (GTK_TREE_VIEW (private->list_view),
 			  "leave_notify_event",
 			  G_CALLBACK (file_leave_notify_callback),
-			  window);
-	g_signal_connect (GTK_TREE_VIEW (private->list_view),
-			  "drag_begin",
-			  G_CALLBACK (file_list_drag_begin),
-			  window);
-	g_signal_connect (GTK_TREE_VIEW (private->list_view),
-			  "drag_end",
-			  G_CALLBACK (file_list_drag_end),
-			  window);
-	egg_tree_multi_drag_add_drag_support (GTK_TREE_VIEW (private->list_view));
+			  window);*/
 
-	list_scrolled_window = gtk_scrolled_window_new (NULL, NULL);
+	list_scrolled_window = gtk_scrolled_window_new ();
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (list_scrolled_window),
 					GTK_POLICY_AUTOMATIC,
 					GTK_POLICY_AUTOMATIC);
-	gtk_container_add (GTK_CONTAINER (list_scrolled_window), private->list_view);
+	gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (list_scrolled_window), private->list_view);
 
 	/* filter bar */
 
 	private->filter_bar = gtk_search_bar_new ();
-	filter_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
+	gtk_search_bar_set_show_close_button (GTK_SEARCH_BAR (private->filter_bar), FALSE);
+	//gtk_style_context_add_class (gtk_widget_get_style_context (GTK_WIDGET (private->filter_bar)), "locationbar");
+	g_signal_connect (private->filter_bar,
+			  "notify::search-mode-enabled",
+			  G_CALLBACK (filter_bar_search_mode_enabled_cb),
+			  window);
+
 	private->filter_entry = gtk_search_entry_new ();
-	gtk_entry_set_width_chars (GTK_ENTRY (private->filter_entry), 40);
+	gtk_widget_set_hexpand (private->filter_entry, TRUE);
+	GtkWidget *filter_entry_limiter = adw_clamp_new ();
+	adw_clamp_set_child (ADW_CLAMP (filter_entry_limiter), private->filter_entry);
 	g_signal_connect (GTK_SEARCH_ENTRY (private->filter_entry),
 			  "search-changed",
 			  G_CALLBACK (filter_entry_search_changed_cb),
@@ -5736,27 +4795,30 @@ fr_window_construct (FrWindow *window)
 			  "stop-search",
 			  G_CALLBACK (filter_entry_stop_search_cb),
 			  window);
-	gtk_search_bar_connect_entry (GTK_SEARCH_BAR (private->filter_bar), GTK_ENTRY (private->filter_entry));
-	gtk_container_add (GTK_CONTAINER (private->filter_bar), filter_box);
-	gtk_box_pack_start (GTK_BOX (filter_box), private->filter_entry, TRUE, TRUE, 0);
-	gtk_widget_show_all (private->filter_bar);
+	gtk_search_bar_set_child (GTK_SEARCH_BAR (private->filter_bar), filter_entry_limiter);
+	gtk_search_bar_connect_entry (GTK_SEARCH_BAR (private->filter_bar), GTK_EDITABLE (private->filter_entry));
 	fr_window_attach (FR_WINDOW (window), private->filter_bar, FR_WINDOW_AREA_FILTERBAR);
 
 	/* tree view */
 
 	private->tree_store = gtk_tree_store_new (TREE_NUMBER_OF_COLUMNS,
 						       G_TYPE_STRING,
-						       GDK_TYPE_PIXBUF,
+						       G_TYPE_ICON,
 						       G_TYPE_STRING,
 						       PANGO_TYPE_WEIGHT);
 	private->tree_view = gtk_tree_view_new_with_model (GTK_TREE_MODEL (private->tree_store));
 	gtk_tree_view_set_headers_visible (GTK_TREE_VIEW (private->tree_view), FALSE);
+	gtk_tree_view_set_show_expanders (GTK_TREE_VIEW (private->tree_view), TRUE);
 	add_dir_tree_columns (window, GTK_TREE_VIEW (private->tree_view));
 
-	g_signal_connect (GTK_TREE_VIEW (private->tree_view),
-			  "button_press_event",
-			  G_CALLBACK (dir_tree_button_press_cb),
+	gesture_click = gtk_gesture_click_new ();
+	gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (gesture_click), 0);
+	gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (gesture_click), GTK_PHASE_CAPTURE);
+	g_signal_connect (gesture_click,
+			  "pressed",
+			  G_CALLBACK (dir_tree_button_pressed_cb),
 			  window);
+	gtk_widget_add_controller (GTK_WIDGET (private->tree_view), GTK_EVENT_CONTROLLER (gesture_click));
 
 	selection = gtk_tree_view_get_selection (GTK_TREE_VIEW (private->tree_view));
 	g_signal_connect (selection,
@@ -5764,7 +4826,7 @@ fr_window_construct (FrWindow *window)
 			  G_CALLBACK (dir_tree_selection_changed_cb),
 			  window);
 
-	g_signal_connect (GTK_TREE_VIEW (private->tree_view),
+	/*g_signal_connect (GTK_TREE_VIEW (private->tree_view),
 			  "drag_begin",
 			  G_CALLBACK (folde_tree_drag_begin),
 			  window);
@@ -5775,68 +4837,97 @@ fr_window_construct (FrWindow *window)
 	g_signal_connect (GTK_TREE_VIEW (private->tree_view),
 			  "drag_data_get",
 			  G_CALLBACK (fr_window_folder_tree_drag_data_get),
-			  window);
-	gtk_drag_source_set (private->tree_view,
+			  window);*/
+	/*gtk_drag_source_set (private->tree_view,
 			     GDK_BUTTON1_MASK,
 			     folder_tree_targets, G_N_ELEMENTS (folder_tree_targets),
-			     GDK_ACTION_COPY);
+			     GDK_ACTION_COPY);*/
 
-	tree_scrolled_window = gtk_scrolled_window_new (NULL, NULL);
+	tree_scrolled_window = gtk_scrolled_window_new ();
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (tree_scrolled_window),
 					GTK_POLICY_AUTOMATIC,
 					GTK_POLICY_AUTOMATIC);
-	gtk_container_add (GTK_CONTAINER (tree_scrolled_window), private->tree_view);
+	gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (tree_scrolled_window), private->tree_view);
 
 	/* side pane */
 
 	private->sidepane = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-	gtk_box_pack_start (GTK_BOX (private->sidepane), tree_scrolled_window, TRUE, TRUE, 0);
+	_gtk_box_pack_start (GTK_BOX (private->sidepane), tree_scrolled_window, TRUE, TRUE);
+
+	GtkWidget *listpane = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+	_gtk_box_pack_start (GTK_BOX (listpane), list_scrolled_window, TRUE, TRUE);
 
 	/* main content */
 
+	GtkWidget *status_page = adw_status_page_new ();
+	adw_status_page_set_icon_name (ADW_STATUS_PAGE (status_page), "org.gnome.FileRoller");
+	adw_status_page_set_title (ADW_STATUS_PAGE (status_page), _("No Archive Opened"));
+	adw_status_page_set_description (ADW_STATUS_PAGE (status_page), _("Open an archive or create a new one."));
+	GtkWidget *status_buttons = gtk_box_new (GTK_ORIENTATION_VERTICAL, 18);
+	gtk_widget_set_halign (status_buttons, GTK_ALIGN_CENTER);
+
+	GtkWidget *status_button;
+	status_button = gtk_button_new_with_mnemonic (C_("Action", "Open"));
+	gtk_widget_add_css_class (status_button, "pill");
+	gtk_actionable_set_action_name (GTK_ACTIONABLE (status_button), "app.open");
+	gtk_box_append (GTK_BOX (status_buttons), status_button);
+
+	status_button = gtk_button_new_with_mnemonic (_("New Archive"));
+	gtk_widget_add_css_class (status_button, "pill");
+	gtk_actionable_set_action_name (GTK_ACTIONABLE (status_button), "app.new");
+	gtk_box_append (GTK_BOX (status_buttons), status_button);
+
+	adw_status_page_set_child (ADW_STATUS_PAGE (status_page), status_buttons);
+
 	private->paned = gtk_paned_new (GTK_ORIENTATION_HORIZONTAL);
-	gtk_paned_pack1 (GTK_PANED (private->paned), private->sidepane, FALSE, TRUE);
-	gtk_paned_pack2 (GTK_PANED (private->paned), list_scrolled_window, TRUE, TRUE);
+	gtk_paned_set_start_child (GTK_PANED (private->paned), private->sidepane);
+	gtk_paned_set_end_child (GTK_PANED (private->paned), listpane);
 	gtk_paned_set_position (GTK_PANED (private->paned), g_settings_get_int (private->settings_ui, PREF_UI_SIDEBAR_WIDTH));
-	gtk_drag_dest_set (GTK_WIDGET (private->paned),
-			   GTK_DEST_DEFAULT_ALL,
-			   target_table, G_N_ELEMENTS (target_table),
-			   GDK_ACTION_COPY);
 
-	g_signal_connect (GTK_PANED (private->paned),
-			  "drag_data_received",
-			  G_CALLBACK (fr_window_drag_data_received),
-			  window);
-	g_signal_connect (GTK_PANED (private->paned),
-			  "drag_motion",
-			  G_CALLBACK (fr_window_drag_motion),
-			  window);
+	GtkWidget *empty_page = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
 
-	fr_window_attach (FR_WINDOW (window), private->paned, FR_WINDOW_AREA_CONTENTS);
-	gtk_widget_show_all (private->paned);
+	private->content_stack = gtk_stack_new ();
+	gtk_stack_add_named (GTK_STACK (private->content_stack), status_page, EMPTY_STATUS);
+	gtk_stack_add_named (GTK_STACK (private->content_stack), private->paned, ARCHIVE_CONTENT);
+	gtk_stack_add_named (GTK_STACK (private->content_stack), empty_page, LOADING_ARCHIVE);
+	gtk_stack_set_visible_child_name (GTK_STACK (private->content_stack), EMPTY_STATUS);
+	fr_window_attach (FR_WINDOW (window), private->content_stack, FR_WINDOW_AREA_CONTENTS);
 
-        /* ui actions */
+	/* Drop target */
 
-        g_action_map_add_action_entries (G_ACTION_MAP (window),
-                                         fr_window_actions,
-                                         G_N_ELEMENTS (fr_window_actions),
-                                         window);
-        fr_window_add_accelerators (window,
-                                    fr_window_accelerators,
-                                    G_N_ELEMENTS (fr_window_accelerators));
+	GtkDropTarget *target = gtk_drop_target_new (G_TYPE_INVALID, GDK_ACTION_COPY);
+	gtk_drop_target_set_gtypes (target, (GType[3]) { GDK_TYPE_FILE_LIST, G_TYPE_FILE, }, 2);
+	g_signal_connect (target, "drop", G_CALLBACK (fr_window_on_drop), window);
+	gtk_widget_add_controller (GTK_WIDGET (window), GTK_EVENT_CONTROLLER (target));
+
+	/* ui actions */
+
+	g_action_map_add_action_entries (G_ACTION_MAP (window),
+					 fr_window_actions,
+					 G_N_ELEMENTS (fr_window_actions),
+					 window);
+	fr_window_add_accelerators (window,
+				    fr_window_accelerators,
+				    G_N_ELEMENTS (fr_window_accelerators));
 
 	/* header bar */
 
 	private->headerbar = gtk_header_bar_new ();
-	gtk_widget_show (private->headerbar);
-	gtk_header_bar_set_show_close_button (GTK_HEADER_BAR (private->headerbar), TRUE);
+	gtk_header_bar_set_show_title_buttons (GTK_HEADER_BAR (private->headerbar), TRUE);
 	gtk_window_set_titlebar (GTK_WINDOW (window), private->headerbar);
 
 	/* header bar buttons */
 
 	header_bar_size_group = gtk_size_group_new (GTK_SIZE_GROUP_VERTICAL);
 
-	button = _gtk_header_bar_create_text_button (C_("Action", "_Extract"), NULL, "win.extract-files");
+	button = gtk_button_new ();
+	content = adw_button_content_new();
+	adw_button_content_set_label (ADW_BUTTON_CONTENT (content), C_("Action", "_Extract…"));
+	adw_button_content_set_icon_name (ADW_BUTTON_CONTENT (content), "archive-extract-symbolic");
+	adw_button_content_set_use_underline (ADW_BUTTON_CONTENT (content), true);
+	gtk_actionable_set_action_name (GTK_ACTIONABLE (button), "win.extract-all-by-default");
+	gtk_button_set_child (GTK_BUTTON (button), content);
+	gtk_widget_set_tooltip_text (button, _("Extract Files"));
 	gtk_size_group_add_widget (header_bar_size_group, button);
 	gtk_header_bar_pack_start (GTK_HEADER_BAR (private->headerbar), button);
 
@@ -5844,27 +4935,28 @@ fr_window_construct (FrWindow *window)
 	gtk_size_group_add_widget (header_bar_size_group, button);
 	gtk_header_bar_pack_start (GTK_HEADER_BAR (private->headerbar), button);
 
-        /* gears menu button */
+	/* gears menu button */
 
-        {
-                GtkBuilder *builder;
-                GMenuModel *menu;
+	{
+		GtkBuilder *builder;
+		GMenuModel *menu;
 
-                builder = gtk_builder_new_from_resource (FILE_ROLLER_RESOURCE_UI_PATH "gears-menu.ui");
-                menu = G_MENU_MODEL (gtk_builder_get_object (builder, "menu"));
-                button = _gtk_menu_button_new_for_header_bar ();
-                gtk_size_group_add_widget (header_bar_size_group, button);
-                gtk_menu_button_set_direction (GTK_MENU_BUTTON (button), GTK_ARROW_NONE);
-                gtk_menu_button_set_menu_model (GTK_MENU_BUTTON (button), menu);
-                gtk_widget_show_all (button);
-                gtk_header_bar_pack_end (GTK_HEADER_BAR (private->headerbar), button);
+		builder = gtk_builder_new_from_resource (FILE_ROLLER_RESOURCE_UI_PATH "gears-menu.ui");
+		menu = G_MENU_MODEL (gtk_builder_get_object (builder, "menu"));
+		button = _gtk_menu_button_new_for_header_bar ();
+		gtk_size_group_add_widget (header_bar_size_group, button);
+		gtk_menu_button_set_direction (GTK_MENU_BUTTON (button), GTK_ARROW_NONE);
+		gtk_menu_button_set_primary (GTK_MENU_BUTTON (button), TRUE);
+		gtk_menu_button_set_menu_model (GTK_MENU_BUTTON (button), menu);
+		gtk_widget_set_tooltip_text (button, _("Main Menu"));
+		gtk_header_bar_pack_end (GTK_HEADER_BAR (private->headerbar), button);
 
-                _gtk_add_accelerators_from_menu (menu);
+		_gtk_add_accelerators_from_menu (menu);
 
-                g_object_unref (builder);
-        }
+		g_object_unref (builder);
+	}
 
-	button = _gtk_header_bar_create_image_toggle_button ("edit-find-symbolic", _("Find files by name"), "win.find");
+	button = _gtk_header_bar_create_image_toggle_button ("edit-find-symbolic", _("Search"), "win.find");
 	gtk_size_group_add_widget (header_bar_size_group, button);
 	gtk_header_bar_pack_end (GTK_HEADER_BAR (private->headerbar), button);
 
@@ -5872,58 +4964,46 @@ fr_window_construct (FrWindow *window)
 
 	/* location bar */
 
-	private->location_bar = fr_location_bar_new ();
+	private->location_bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
+	gtk_style_context_add_class (gtk_widget_get_style_context (GTK_WIDGET (private->location_bar)), "toolbar");
+	gtk_style_context_add_class (gtk_widget_get_style_context (GTK_WIDGET (private->location_bar)), "locationbar");
 
-	location_bar_content = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
-	gtk_container_set_border_width (GTK_CONTAINER (location_bar_content), 4);
-	gtk_box_pack_start (GTK_BOX (private->location_bar), location_bar_content, TRUE, TRUE, 0);
+	/* Navigation commands. */
 
-	navigation_commands = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-	gtk_box_pack_start (GTK_BOX (navigation_commands),
-			    _gtk_header_bar_create_image_button ("go-previous-symbolic", _("Go to the previous visited location"), "win.go-back"),
-			    FALSE,
-			    FALSE,
-			    0);
-	gtk_box_pack_start (GTK_BOX (navigation_commands),
-			    _gtk_header_bar_create_image_button ("go-next-symbolic", _("Go to the next visited location"), "win.go-forward"),
-			    FALSE,
-			    FALSE,
-			    0);
-	gtk_widget_show_all (navigation_commands);
-	gtk_style_context_add_class (gtk_widget_get_style_context (navigation_commands), "raised");
-	gtk_style_context_add_class (gtk_widget_get_style_context (navigation_commands), "linked");
-	gtk_box_pack_start (GTK_BOX (location_bar_content), navigation_commands, FALSE, FALSE, 0);
+	gtk_box_append (GTK_BOX (private->location_bar),
+			_gtk_header_bar_create_image_button ("go-previous-symbolic", _("Back"), "win.go-back"));
+	gtk_box_append (GTK_BOX (private->location_bar),
+			_gtk_header_bar_create_image_button ("go-next-symbolic", _("Forward"), "win.go-forward"));
+	gtk_box_append (GTK_BOX (private->location_bar),
+			_gtk_header_bar_create_image_button ("go-up-symbolic", _("Up"), "win.go-up-one-level"));
+	gtk_box_append (GTK_BOX (private->location_bar),
+			_gtk_header_bar_create_image_button ("user-home-symbolic", _("Home"), "win.go-home"));
 
-	gtk_box_pack_start (GTK_BOX (location_bar_content),
-			    _gtk_header_bar_create_image_button ("user-home-symbolic", _("Go to the home location"), "win.go-home"),
-			    FALSE,
-			    FALSE,
-			    0);
-
-	/* current location */
+	/* Current location */
 
 	location_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
 	/* Translators: after the colon there is a folder name. */
 	private->location_label = gtk_label_new_with_mnemonic (_("_Location:"));
-	gtk_box_pack_start (GTK_BOX (location_box), private->location_label, FALSE, FALSE, 5);
+	gtk_widget_set_margin_start (private->location_label, 5);
+	gtk_widget_set_margin_end (private->location_label, 5);
+	gtk_box_append (GTK_BOX (location_box), private->location_label);
 
 	private->location_entry = gtk_entry_new ();
 	gtk_entry_set_icon_from_icon_name (GTK_ENTRY (private->location_entry),
 					   GTK_ENTRY_ICON_PRIMARY,
 					   "folder-symbolic");
 	g_signal_connect (GTK_ENTRY (private->location_entry),
-			  "key_press_event",
-			  G_CALLBACK (location_entry_key_press_event_cb),
+			  "activate",
+			  G_CALLBACK (location_entry_activate_cb),
 			  window);
-	gtk_box_pack_start (GTK_BOX (location_box), private->location_entry, TRUE, TRUE, 5);
-	gtk_box_pack_start (GTK_BOX (location_bar_content), location_box, TRUE, TRUE, 0);
+	gtk_widget_set_margin_start (private->location_entry, 5);
+	gtk_widget_set_margin_end (private->location_entry, 5);
+	_gtk_box_pack_end (GTK_BOX (location_box), private->location_entry, TRUE, FALSE);
+	_gtk_box_pack_end (GTK_BOX (private->location_bar), location_box, TRUE, FALSE);
 
-	gtk_widget_show_all (private->location_bar);
 	fr_window_attach (FR_WINDOW (window), private->location_bar, FR_WINDOW_AREA_LOCATIONBAR);
 	if (private->list_mode == FR_WINDOW_LIST_MODE_FLAT)
 		gtk_widget_hide (private->location_bar);
-	else
-		gtk_widget_show (private->location_bar);
 
 	/* popup menus */
 	{
@@ -5931,9 +5011,13 @@ fr_window_construct (FrWindow *window)
 
 		builder = gtk_builder_new_from_resource (FILE_ROLLER_RESOURCE_UI_PATH "menus.ui");
 
-		private->file_popup_menu = gtk_popover_new_from_model (private->list_view, G_MENU_MODEL (gtk_builder_get_object (builder, "file-popup")));
-		private->folder_popup_menu = gtk_popover_new_from_model (private->list_view, G_MENU_MODEL (gtk_builder_get_object (builder, "folder-popup")));
-		private->sidebar_folder_popup_menu = gtk_popover_new_from_model (private->tree_view, G_MENU_MODEL (gtk_builder_get_object (builder, "sidebar-popup")));
+		private->file_popup_menu = gtk_popover_menu_new_from_model (G_MENU_MODEL (gtk_builder_get_object (builder, "file-popup")));
+		private->folder_popup_menu = gtk_popover_menu_new_from_model (G_MENU_MODEL (gtk_builder_get_object (builder, "folder-popup")));
+		private->sidebar_folder_popup_menu = gtk_popover_menu_new_from_model (G_MENU_MODEL (gtk_builder_get_object (builder, "sidebar-popup")));
+
+		gtk_box_prepend (GTK_BOX (listpane), private->file_popup_menu);
+		gtk_box_prepend (GTK_BOX (listpane), private->folder_popup_menu);
+		gtk_box_prepend (GTK_BOX (private->sidepane), private->sidebar_folder_popup_menu);
 
 		g_object_unref (builder);
 	}
@@ -5944,6 +5028,7 @@ fr_window_construct (FrWindow *window)
 	fr_window_update_sensitivity (window);
 	fr_window_update_current_location (window);
 	fr_window_update_columns_visibility (window);
+	fr_window_update_stack_content (window);
 
 	/* Add notification callbacks. */
 
@@ -6095,8 +5180,8 @@ fr_window_archive_list (FrWindow *window)
 
 	_archive_operation_started (window, FR_ACTION_LISTING_CONTENT);
 	fr_archive_list (window->archive,
-	                 private->password,
-	                 private->cancellable,
+			 private->password,
+			 private->cancellable,
 			 archive_list_ready_cb,
 			 window);
 }
@@ -6154,7 +5239,7 @@ fr_window_archive_open (FrWindow   *current_window,
 					    (GFreeFunc) g_object_unref);
 
 	fr_archive_open (file,
-	                 private->cancellable,
+			 private->cancellable,
 			 archive_open_ready_cb,
 			 window);
 
@@ -6168,12 +5253,12 @@ fr_window_archive_close (FrWindow *window)
 	g_return_if_fail (window != NULL);
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
 
-	if (! private->archive_new && ! private->archive_present)
+	if (! private->archive_new && ! private->archive_present) {
+		fr_window_update_stack_content (window);
 		return;
+	}
 
 	fr_window_free_open_files (window);
-	fr_clipboard_data_unref (private->copy_data);
-	private->copy_data = NULL;
 
 	fr_window_set_password (window, NULL);
 	fr_window_set_volume_size (window, 0);
@@ -6188,6 +5273,7 @@ fr_window_archive_close (FrWindow *window)
 	fr_window_update_file_list (window, FALSE);
 	fr_window_update_dir_tree (window);
 	fr_window_update_current_location (window);
+	fr_window_update_stack_content (window);
 }
 
 
@@ -6249,7 +5335,7 @@ _fr_window_notify_creation_complete (FrWindow *window)
 	char                     *message;
 	g_autoptr(GNotification)  notification;
 
-	basename = _g_file_get_display_basename (private->saving_file);
+	basename = _g_file_get_display_name (private->saving_file);
 	/* Translators: %s is a filename */
 	message = g_strdup_printf (_("“%s” created successfully"), basename);
 	notification = g_notification_new (private->batch_title);
@@ -6288,7 +5374,7 @@ archive_add_files_ready_cb (GObject      *source_object,
 		private->destroy_with_confirmation_dialog = TRUE;
 		fr_window_show_confirmation_dialog_with_open_archive (window);
 
-		if (! gtk_window_has_toplevel_focus (GTK_WINDOW (private->progress_dialog)))
+		if (! gtk_widget_has_focus (private->progress_dialog))
 			_fr_window_notify_creation_complete (window);
 	}
 
@@ -6437,7 +5523,7 @@ extract_data_new (FrWindow    *window,
 		  FrOverwrite  overwrite,
 		  gboolean     junk_paths,
 		  gboolean     ask_to_open_destination,
-		  gboolean     avoid_tarbombs)
+		  gboolean     force_directory_creation)
 {
 	ExtractData *edata;
 
@@ -6451,7 +5537,7 @@ extract_data_new (FrWindow    *window,
 	if (base_dir != NULL)
 		edata->base_dir = g_strdup (base_dir);
 	edata->ask_to_open_destination = ask_to_open_destination;
-	edata->avoid_tarbombs = avoid_tarbombs;
+	edata->force_directory_creation = force_directory_creation;
 
 	return edata;
 }
@@ -6510,23 +5596,28 @@ archive_extraction_ready_cb (GObject      *source_object,
 	if (ask_to_open_destination && ! edata->junk_paths) {
 		/* collect the files to show in the file manager */
 
-		GHashTable *names_hash;
-		gboolean    stop = FALSE;
+		GHashTable *names_hash = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+		for (GList *scan = edata->file_list; scan; scan = scan->next) {
+			char *filename = scan->data;
 
-		names_hash = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
-		for (guint i = 0; ! stop && (i < window->archive->files->len); i++) {
-			FrFileData *fdata = g_ptr_array_index (window->archive->files, i);
-			char     *first_level;
-			char     *second_slash;
+			FrFileData *fdata = g_hash_table_lookup (window->archive->files_hash, filename);
+			if (fdata == NULL)
+				continue;
 
 			if ((fdata->full_path == NULL) || (fdata->full_path[0] == 0))
 				continue;
 
-			second_slash = strchr (fdata->full_path + 1, '/');
-			if (second_slash != NULL)
-				first_level = g_strndup (fdata->full_path, second_slash - fdata->full_path);
+			const char *relative_path = fdata->full_path;
+			if (edata->base_dir != NULL)
+				relative_path += strlen (edata->base_dir);
 			else
-				first_level = g_strdup (fdata->full_path);
+				relative_path += 1; /* skip first '/' */
+			const char *second_slash = strchr (relative_path, '/');
+			char *first_level;
+			if (second_slash != NULL)
+				first_level = g_strndup (relative_path, second_slash - relative_path);
+			else
+				first_level = g_strdup (relative_path);
 
 			/* avoid to insert duplicated entries */
 
@@ -6539,7 +5630,7 @@ archive_extraction_ready_cb (GObject      *source_object,
 				if (private->last_extraction_files_first_level != NULL) {
 					_g_object_list_unref (private->last_extraction_files_first_level);
 					private->last_extraction_files_first_level = NULL;
-					stop = TRUE;
+					break;
 				}
 				else {
 					g_hash_table_insert (names_hash, g_strdup (first_level), GINT_TO_POINTER (1));
@@ -6562,7 +5653,7 @@ archive_extraction_ready_cb (GObject      *source_object,
 		private->destroy_with_confirmation_dialog = private->batch_mode;
 		fr_window_show_confirmation_dialog_with_open_destination (window);
 	}
-	else if ((error == NULL) && ! batch_mode && ! gtk_window_has_toplevel_focus (GTK_WINDOW (private->progress_dialog)))
+	else if ((error == NULL) && ! batch_mode && ! gtk_widget_has_focus (private->progress_dialog))
 		gtk_window_present (GTK_WINDOW (window));
 
 	_g_error_free (error);
@@ -6681,7 +5772,7 @@ overwrite_dialog_response_cb (GtkDialog *dialog,
 		break;
 	}
 
-	gtk_widget_destroy (GTK_WIDGET (dialog));
+	gtk_window_destroy (GTK_WINDOW (dialog));
 
 	if (do_not_extract) {
 		fr_window_batch_stop (odata->window);
@@ -6795,7 +5886,7 @@ _fr_window_ask_overwrite_dialog (OverwriteData *odata)
 						 G_FILE_ATTRIBUTE_STANDARD_TYPE "," G_FILE_ATTRIBUTE_STANDARD_NAME "," G_FILE_ATTRIBUTE_STANDARD_DISPLAY_NAME,
 						 G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
 						 G_PRIORITY_DEFAULT,
-			                         win_private->cancellable,
+						 win_private->cancellable,
 						 query_info_ready_for_overwrite_dialog_cb,
 						 odata);
 
@@ -6876,14 +5967,38 @@ archive_is_encrypted (FrWindow *window,
 }
 
 
-/* ask some questions to the user before calling _fr_window_archive_extract_from_edata */
+static void _fr_window_archive_extract_from_edata_maybe (FrWindow    *window,
+							 ExtractData *edata);
+
+
+static void
+confirm_create_folder_on_extract_dialog_response (GtkDialog   *dialog,
+						  int          response_id,
+						  ExtractData *edata)
+{
+	gtk_window_destroy (GTK_WINDOW (dialog));
+
+	if (response_id != GTK_RESPONSE_YES) {
+		fr_window_batch_stop (edata->window);
+		fr_window_dnd_extraction_finished (edata->window, TRUE);
+	}
+	else {
+		edata->force_directory_creation = TRUE;
+
+		/* Try again. */
+		_fr_window_archive_extract_from_edata_maybe (edata->window, edata);
+	}
+}
+
+
+/* Ask some questions to the user before calling _fr_window_archive_extract_from_edata */
 static void
 _fr_window_archive_extract_from_edata_maybe (FrWindow    *window,
 					     ExtractData *edata)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	gboolean  do_not_extract = FALSE;
-	GError   *error = NULL;
+	gboolean         do_not_extract = FALSE;
+	GError          *error = NULL;
 
 	if (archive_is_encrypted (window, edata->file_list) && (private->password == NULL)) {
 		dlg_ask_password (window);
@@ -6891,79 +6006,75 @@ _fr_window_archive_extract_from_edata_maybe (FrWindow    *window,
 	}
 
 	if (! _g_file_query_is_dir (edata->destination)) {
-
 		/* There is nothing to ask if the destination doesn't exist. */
 		if (edata->overwrite == FR_OVERWRITE_ASK)
 			edata->overwrite = FR_OVERWRITE_YES;
 
-		if (! ForceDirectoryCreation && ! edata->avoid_tarbombs) {
-			GtkWidget *d;
-			int        r;
+		if (! ForceDirectoryCreation && ! edata->force_directory_creation) {
 			char      *folder_name;
 			char      *msg;
+			GtkWidget *msg_dialog;
 
 			folder_name = _g_file_get_display_basename (edata->destination);
 			msg = g_strdup_printf (_("Destination folder “%s” does not exist.\n\nDo you want to create it?"), folder_name);
-			g_free (folder_name);
-
-			d = _gtk_message_dialog_new (GTK_WINDOW (window),
-						     GTK_DIALOG_MODAL,
-						     msg,
-						     NULL,
-						     _GTK_LABEL_CANCEL, GTK_RESPONSE_CANCEL,
-						     _("Create _Folder"), GTK_RESPONSE_YES,
-						     NULL);
-
-			gtk_dialog_set_default_response (GTK_DIALOG (d), GTK_RESPONSE_YES);
-			r = gtk_dialog_run (GTK_DIALOG (d));
-			gtk_widget_destroy (GTK_WIDGET (d));
+			msg_dialog = _gtk_message_dialog_new (
+				GTK_WINDOW (window),
+				GTK_DIALOG_MODAL,
+				msg,
+				NULL,
+				_GTK_LABEL_CANCEL, GTK_RESPONSE_CANCEL,
+				_("Create _Folder"), GTK_RESPONSE_YES,
+				NULL);
+			gtk_dialog_set_default_response (GTK_DIALOG (msg_dialog), GTK_RESPONSE_YES);
+			g_signal_connect (GTK_DIALOG (msg_dialog),
+					  "response",
+					  G_CALLBACK (confirm_create_folder_on_extract_dialog_response),
+					  edata);
+			gtk_window_present (GTK_WINDOW (msg_dialog));
 
 			g_free (msg);
-
-			if (r != GTK_RESPONSE_YES)
-				do_not_extract = TRUE;
+			g_free (folder_name);
+			return;
 		}
 
 		if (! do_not_extract && ! _g_file_make_directory_tree (edata->destination, 0755, &error)) {
-			GtkWidget *d;
 			char      *details;
+			GtkWidget *msg_dialog;
 
 			details = g_strdup_printf (_("Could not create the destination folder: %s."), error->message);
-			d = _gtk_error_dialog_new (GTK_WINDOW (window),
-						   0,
-						   NULL,
-						   _("Extraction not performed"),
-						   "%s",
-						   details);
-			g_clear_error (&error);
-			fr_window_show_error_dialog (window, d, GTK_WINDOW (window), details);
+			msg_dialog = _gtk_error_dialog_new (
+				GTK_WINDOW (window),
+				0,
+				NULL,
+				_("Extraction not performed"),
+				"%s",
+				details);
+			fr_window_show_error_dialog (window, msg_dialog, GTK_WINDOW (window), details);
+
 			fr_window_batch_stop (window);
 			fr_window_dnd_extraction_finished (window, TRUE);
 
 			g_free (details);
-
+			g_clear_error (&error);
 			return;
 		}
 	}
 
 	if (do_not_extract) {
-		GtkWidget *d;
+		GtkWidget *msg_dialog = _gtk_message_dialog_new (
+			GTK_WINDOW (window),
+			0,
+			_("Extraction not performed"),
+			NULL,
+			_GTK_LABEL_CLOSE, GTK_RESPONSE_OK,
+			NULL);
+		gtk_dialog_set_default_response (GTK_DIALOG (msg_dialog), GTK_RESPONSE_OK);
+		fr_window_show_error_dialog (window, msg_dialog, GTK_WINDOW (window), _("Extraction not performed"));
 
-		d = _gtk_message_dialog_new (GTK_WINDOW (window),
-					     0,
-					     _("Extraction not performed"),
-					     NULL,
-					     _GTK_LABEL_CLOSE, GTK_RESPONSE_OK,
-					     NULL);
-		gtk_dialog_set_default_response (GTK_DIALOG (d), GTK_RESPONSE_OK);
-		fr_window_show_error_dialog (window, d, GTK_WINDOW (window), _("Extraction not performed"));
 		fr_window_batch_stop (window);
 		fr_window_dnd_extraction_finished (window, TRUE);
-
-		return;
 	}
-
-	if (edata->overwrite == FR_OVERWRITE_ASK) {
+	else if (edata->overwrite == FR_OVERWRITE_ASK) {
 		OverwriteData *odata;
 
 		odata = overwrite_data_new (window);
@@ -7151,8 +6262,8 @@ fr_window_archive_test (FrWindow *window)
 					    NULL,
 					    NULL);
 	fr_archive_test (window->archive,
-	                 private->password,
-	                 private->cancellable,
+			 private->password,
+			 private->cancellable,
 			 archive_test_ready_cb,
 			 window);
 }
@@ -7407,18 +6518,22 @@ fr_window_find (FrWindow *window,
 		gboolean  active)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	gtk_search_bar_set_search_mode (GTK_SEARCH_BAR (private->filter_bar), active);
+
 	if (active) {
+		g_free (private->location_before_filter);
+		private->location_before_filter = g_strdup (gtk_editable_get_text (GTK_EDITABLE (private->location_entry)));
 		private->filter_mode = TRUE;
-		gtk_widget_show (private->filter_bar);
+		gtk_search_bar_set_search_mode (GTK_SEARCH_BAR (private->filter_bar), TRUE);
 		gtk_widget_hide (private->location_bar);
+		fr_window_update_dir_tree (window);
+		gtk_widget_grab_focus (private->filter_entry);
 	}
 	else {
 		private->filter_mode = FALSE;
 		private->list_mode = private->last_list_mode;
 
-		gtk_entry_set_text (GTK_ENTRY (private->filter_entry), "");
-		gtk_widget_hide (private->filter_bar);
+		gtk_editable_set_text (GTK_EDITABLE (private->filter_entry), "");
+		gtk_search_bar_set_search_mode (GTK_SEARCH_BAR (private->filter_bar), FALSE);
 
 		gtk_list_store_clear (private->list_store);
 
@@ -7426,7 +6541,11 @@ fr_window_find (FrWindow *window,
 		fr_window_update_file_list (window, TRUE);
 		fr_window_update_dir_tree (window);
 		fr_window_update_current_location (window);
-		fr_window_go_to_location (window, gtk_entry_get_text (GTK_ENTRY (private->location_entry)), FALSE);
+		if (private->location_before_filter != NULL)
+			fr_window_go_to_location (window, private->location_before_filter, FALSE);
+
+		g_free (private->location_before_filter);
+		private->location_before_filter = NULL;
 	}
 }
 
@@ -7470,14 +6589,14 @@ fr_window_action_new_archive (FrWindow *window)
 					    fr_window_get_open_default_dir (window),
 					    NULL,
 					    NULL);
-	if ((fr_window_archive_is_present (window) && ! fr_window_is_batch_mode (window) ? NULL : GTK_WINDOW (window)))
+	if (! fr_window_is_batch_mode (window))
 		gtk_window_set_modal (GTK_WINDOW (dialog), TRUE);
 	g_signal_connect (FR_NEW_ARCHIVE_DIALOG (dialog),
 			  "response",
 			  G_CALLBACK (new_archive_dialog_response_cb),
 			  window);
 	fr_window_set_dialog (window, "new_archive", dialog);
-	gtk_window_present (GTK_WINDOW (dialog));
+	fr_new_archive_dialog_show_options (FR_NEW_ARCHIVE_DIALOG (dialog));
 }
 
 
@@ -7501,7 +6620,7 @@ convert_data_new (GFile      *file,
 		  const char *mime_type,
 		  const char *password,
 		  gboolean    encrypt_header,
-	  	  guint       volume_size)
+		  guint       volume_size)
 {
 	ConvertData *cdata;
 
@@ -7541,6 +6660,7 @@ archive_add_ready_for_conversion_cb (GObject      *source_object,
 {
 	ConvertData *cdata = user_data;
 	FrWindow    *window = cdata->window;
+	FrWindowPrivate *private = fr_window_get_instance_private (window);
 	GError      *error = NULL;
 
 	fr_archive_operation_finish (FR_ARCHIVE (source_object), result, &error);
@@ -7559,6 +6679,11 @@ archive_add_ready_for_conversion_cb (GObject      *source_object,
 		g_error_free (error);
 		return;
 	}
+
+	/* update the file because multi-volume archives can have
+	 * a different name after creation. */
+	_g_object_unref (private->saving_file);
+	private->saving_file = fr_archive_get_file (cdata->new_archive);
 
 	fr_window_show_confirmation_dialog_with_open_archive (window);
 	fr_window_batch_exec_next_action (window);
@@ -7650,7 +6775,7 @@ fr_window_archive_save_as (FrWindow   *window,
 		char      *utf8_name;
 		char      *message;
 
-		utf8_name = _g_file_get_display_basename (file);
+		utf8_name = _g_file_get_display_name (file);
 		message = g_strdup_printf (_("Could not save the archive “%s”"), utf8_name);
 		g_free (utf8_name);
 
@@ -7660,8 +6785,7 @@ fr_window_archive_save_as (FrWindow   *window,
 					   message,
 					   "%s",
 					   _("Archive type not supported."));
-		gtk_dialog_run (GTK_DIALOG (d));
-		gtk_widget_destroy (d);
+		_gtk_dialog_run (GTK_DIALOG (d));
 
 		g_free (message);
 
@@ -7718,43 +6842,48 @@ fr_window_archive_save_as (FrWindow   *window,
 
 
 static void
-save_as_archive_dialog_response_cb (GtkDialog *dialog,
-				    int        response,
-				    gpointer   user_data)
+save_as_new_get_file_cb (FrNewArchiveDialog *dialog,
+			 GFile              *file,
+			 const char         *mime_type,
+			 gpointer            user_data)
 {
 	FrWindow   *window = user_data;
-	GFile      *file;
-	const char *mime_type;
 	const char *password;
 	gboolean    encrypt_header;
 	int         volume_size;
 	GSettings  *settings;
 
-	if ((response == GTK_RESPONSE_CANCEL) || (response == GTK_RESPONSE_DELETE_EVENT)) {
-		gtk_widget_destroy (GTK_WIDGET (dialog));
-		_archive_operation_cancelled (window, FR_ACTION_CREATING_ARCHIVE);
-		return;
-	}
-
-	if (response != GTK_RESPONSE_OK)
-		return;
-
-	file = fr_new_archive_dialog_get_file (FR_NEW_ARCHIVE_DIALOG (dialog), &mime_type);
 	if (file == NULL)
 		return;
 
-	password = fr_new_archive_dialog_get_password (FR_NEW_ARCHIVE_DIALOG (dialog));
-	encrypt_header = fr_new_archive_dialog_get_encrypt_header (FR_NEW_ARCHIVE_DIALOG (dialog));
-	volume_size = fr_new_archive_dialog_get_volume_size (FR_NEW_ARCHIVE_DIALOG (dialog));
+	password = fr_new_archive_dialog_get_password (dialog);
+	encrypt_header = fr_new_archive_dialog_get_encrypt_header (dialog);
+	volume_size = fr_new_archive_dialog_get_volume_size (dialog);
 
 	settings = g_settings_new (FILE_ROLLER_SCHEMA_NEW);
 	g_settings_set_int (settings, PREF_NEW_VOLUME_SIZE, volume_size);
 	g_object_unref (settings);
 
 	fr_window_archive_save_as (window, file, mime_type, password, encrypt_header, volume_size);
+	gtk_window_destroy (GTK_WINDOW (dialog));
+}
 
-	gtk_widget_destroy (GTK_WIDGET (dialog));
-	g_object_unref (file);
+
+static void
+save_as_archive_dialog_response_cb (GtkDialog *dialog,
+				    int        response,
+				    gpointer   user_data)
+{
+	FrWindow *window = user_data;
+
+	if ((response == GTK_RESPONSE_CANCEL) || (response == GTK_RESPONSE_DELETE_EVENT)) {
+		gtk_window_destroy (GTK_WINDOW (dialog));
+		_archive_operation_cancelled (window, FR_ACTION_CREATING_ARCHIVE);
+	}
+	else if (response == GTK_RESPONSE_OK)
+		fr_new_archive_dialog_get_file (FR_NEW_ARCHIVE_DIALOG (dialog),
+						save_as_new_get_file_cb,
+						window);
 }
 
 
@@ -7762,8 +6891,8 @@ void
 fr_window_action_save_as (FrWindow *window)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	char      *archive_name;
-	GtkWidget *dialog;
+	char            *archive_name;
+	GtkWidget       *dialog;
 
 	archive_name = NULL;
 	if (private->archive_file != NULL) {
@@ -7790,7 +6919,7 @@ fr_window_action_save_as (FrWindow *window)
 			  "response",
 			  G_CALLBACK (save_as_archive_dialog_response_cb),
 			  window);
-	gtk_window_present (GTK_WINDOW (dialog));
+	fr_new_archive_dialog_show_options (FR_NEW_ARCHIVE_DIALOG (dialog));
 
 	g_free (archive_name);
 }
@@ -8000,7 +7129,7 @@ fr_window_archive_encrypt (FrWindow   *window,
 	else
 		temp_destination_parent = NULL;
 	temp_destination = _g_file_get_temp_work_dir (temp_destination_parent);
-	basename = g_file_get_basename (fr_archive_get_file (window->archive));
+	basename = _g_file_get_display_name (fr_archive_get_file (window->archive));
 	temp_new_file = g_file_get_child (temp_destination, basename);
 
 	g_free (basename);
@@ -8012,7 +7141,7 @@ fr_window_archive_encrypt (FrWindow   *window,
 		char      *utf8_name;
 		char      *message;
 
-		utf8_name = _g_file_get_display_basename (temp_new_file);
+		utf8_name = _g_file_get_display_name (temp_new_file);
 		message = g_strdup_printf (_("Could not save the archive “%s”"), utf8_name);
 		g_free (utf8_name);
 
@@ -8022,8 +7151,7 @@ fr_window_archive_encrypt (FrWindow   *window,
 					   message,
 					   "%s",
 					   _("Archive type not supported."));
-		gtk_dialog_run (GTK_DIALOG (d));
-		gtk_widget_destroy (d);
+		_gtk_dialog_run (GTK_DIALOG (d));
 
 		g_free (message);
 		g_object_unref (temp_new_file);
@@ -8117,45 +7245,44 @@ fr_window_view_last_output (FrWindow   *window,
 			       NULL);
 	gtk_dialog_set_default_response (GTK_DIALOG (dialog), GTK_RESPONSE_CLOSE);
 	gtk_window_set_resizable (GTK_WINDOW (dialog), TRUE);
-	gtk_widget_set_size_request (dialog, 500, 300);
 
 	/* Add text */
 
-	scrolled = gtk_scrolled_window_new (NULL, NULL);
+	scrolled = gtk_scrolled_window_new ();
 	gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scrolled),
 					GTK_POLICY_AUTOMATIC,
 					GTK_POLICY_AUTOMATIC);
-	gtk_scrolled_window_set_shadow_type (GTK_SCROLLED_WINDOW (scrolled),
-					     GTK_SHADOW_ETCHED_IN);
+	gtk_scrolled_window_set_has_frame (GTK_SCROLLED_WINDOW (scrolled), TRUE);
 
 	text_buffer = gtk_text_buffer_new (NULL);
 	gtk_text_buffer_create_tag (text_buffer, "monospace",
-				    "family", "monospace", NULL);
+				    "family", "monospace",
+				    "size-points", 12.0,
+				    NULL);
 
 	text_view = gtk_text_view_new_with_buffer (text_buffer);
 	g_object_unref (text_buffer);
 	gtk_text_view_set_editable (GTK_TEXT_VIEW (text_view), FALSE);
 	gtk_text_view_set_cursor_visible (GTK_TEXT_VIEW (text_view), FALSE);
+	gtk_text_view_set_right_margin (GTK_TEXT_VIEW (text_view), 10);
+	gtk_text_view_set_left_margin (GTK_TEXT_VIEW (text_view), 10);
+	gtk_text_view_set_top_margin (GTK_TEXT_VIEW (text_view), 10);
+	gtk_text_view_set_bottom_margin (GTK_TEXT_VIEW (text_view), 10);
 
 	/**/
 
-	vbox = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
-	gtk_container_set_border_width (GTK_CONTAINER (vbox), 5);
-
-	gtk_container_add (GTK_CONTAINER (scrolled), text_view);
-	gtk_box_pack_start (GTK_BOX (vbox), scrolled,
-			    TRUE, TRUE, 0);
-
-	gtk_widget_show_all (vbox);
-	gtk_box_pack_start (GTK_BOX (gtk_dialog_get_content_area (GTK_DIALOG (dialog))),
-			    vbox,
-			    TRUE, TRUE, 0);
+	vbox = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+	gtk_style_context_add_class (gtk_widget_get_style_context (GTK_WIDGET (vbox)), "dialog-content");
+	gtk_style_context_add_class (gtk_widget_get_style_context (GTK_WIDGET (vbox)), "small-padding");
+	gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scrolled), text_view);
+	_gtk_box_pack_start (GTK_BOX (vbox), scrolled, TRUE, TRUE);
+	_gtk_box_pack_start (GTK_BOX (gtk_dialog_get_content_area (GTK_DIALOG (dialog))), vbox, TRUE, TRUE);
 
 	/* signals */
 
 	g_signal_connect (GTK_DIALOG (dialog),
 			  "response",
-			  G_CALLBACK (gtk_widget_destroy),
+			  G_CALLBACK (gtk_window_destroy),
 			  NULL);
 
 	g_signal_connect (GTK_DIALOG (dialog),
@@ -8319,39 +7446,6 @@ rename_selection (FrWindow   *window,
 
 
 static gboolean
-valid_name (const char  *new_name,
-	    const char  *old_name,
-	    char       **reason)
-{
-	char     *utf8_new_name;
-	gboolean  retval = TRUE;
-
-	new_name = _g_str_eat_spaces (new_name);
-	utf8_new_name = g_filename_display_name (new_name);
-
-	if (*new_name == '\0') {
-		/* Translators: the name references to a filename.  This message can appear when renaming a file. */
-		*reason = g_strdup (_("New name is void, please type a name."));
-		retval = FALSE;
-	}
-	else if (strcmp (new_name, old_name) == 0) {
-		/* Translators: the name references to a filename.  This message can appear when renaming a file. */
-		*reason = g_strdup (_("New name is the same as old one, please type other name."));
-		retval = FALSE;
-	}
-	else if (_g_strchrs (new_name, BAD_CHARS)) {
-		/* Translators: the %s references to a filename.  This message can appear when renaming a file. */
-		*reason = g_strdup_printf (_("Name “%s” is not valid because it contains at least one of the following characters: %s, please type other name."), utf8_new_name, BAD_CHARS);
-		retval = FALSE;
-	}
-
-	g_free (utf8_new_name);
-
-	return retval;
-}
-
-
-static gboolean
 name_is_present (FrWindow    *window,
 		 const char  *current_dir,
 		 const char  *new_name,
@@ -8391,179 +7485,191 @@ name_is_present (FrWindow    *window,
 }
 
 
+/* -- fr_window_rename_selection -- */
+
+
+typedef struct {
+	FrWindow *window;
+	gboolean  from_sidebar;
+	char     *path_to_rename;
+	char     *parent_dir;
+	char     *old_name;
+	gboolean  renaming_dir;
+	gboolean  dir_in_archive;
+	char     *original_path;
+} RenameDialogData;
+
+
+static void
+rename_dialog_data_free (RenameDialogData *rename_data)
+{
+	g_free (rename_data->path_to_rename);
+	g_free (rename_data->parent_dir);
+	g_free (rename_data->old_name);
+	g_free (rename_data->original_path);
+	g_free (rename_data);
+}
+
+
+static void
+rename_dialog_response_cb (GtkDialog *dialog,
+			   int        response_id,
+			   gpointer   user_data)
+{
+	RenameDialogData *rename_data = user_data;
+	char             *utf8_new_name;
+	char             *new_name;
+	char             *reason;
+
+	if (response_id != GTK_RESPONSE_YES) {
+		gtk_window_destroy (GTK_WINDOW (dialog));
+		rename_dialog_data_free (rename_data);
+		return;
+	}
+
+	utf8_new_name = _gth_request_dialog_get_text (dialog);
+	if (utf8_new_name == NULL) {
+		gtk_window_destroy (GTK_WINDOW (dialog));
+		rename_dialog_data_free (rename_data);
+		return;
+	}
+
+	new_name = g_filename_from_utf8 (utf8_new_name, -1, 0, 0, 0);
+	g_free (utf8_new_name);
+
+	reason = NULL;
+	if (!_g_basename_is_valid (new_name, rename_data->old_name, &reason)) {
+		GtkWidget *dlg;
+
+		dlg = _gtk_error_dialog_new (GTK_WINDOW (dialog),
+					     GTK_DIALOG_DESTROY_WITH_PARENT,
+					     NULL,
+					     (rename_data->renaming_dir ? _("Could not rename the folder") : _("Could not rename the file")),
+					     "%s",
+					     reason);
+		_gtk_dialog_run (GTK_DIALOG (dlg));
+
+		g_free (reason);
+		g_free (new_name);
+		return;
+	}
+
+	if (name_is_present (rename_data->window, rename_data->parent_dir, new_name, &reason)) {
+		GtkWidget *dlg;
+
+		dlg = _gtk_message_dialog_new (GTK_WINDOW (dialog),
+					       GTK_DIALOG_MODAL,
+					       (rename_data->renaming_dir ? _("Could not rename the folder") : _("Could not rename the file")),
+					       reason,
+					       _GTK_LABEL_CLOSE, GTK_RESPONSE_OK,
+					       NULL);
+		_gtk_dialog_run (GTK_DIALOG (dlg));
+
+		g_free (reason);
+		g_free (new_name);
+		return;
+	}
+
+	gtk_window_destroy (GTK_WINDOW (dialog));
+
+	rename_selection (rename_data->window,
+			  rename_data->path_to_rename,
+			  rename_data->old_name,
+			  new_name,
+			  rename_data->parent_dir,
+			  rename_data->renaming_dir,
+			  rename_data->dir_in_archive,
+			  rename_data->original_path);
+
+	g_free (new_name);
+	rename_dialog_data_free (rename_data);
+}
+
+
 void
 fr_window_rename_selection (FrWindow *window,
 			    gboolean  from_sidebar)
 {
-	char     *path_to_rename;
-	char     *parent_dir;
-	char     *old_name;
-	gboolean  renaming_dir = FALSE;
-	gboolean  dir_in_archive = FALSE;
-	char     *original_path = NULL;
-	char     *utf8_old_name;
-	char     *utf8_new_name;
+	RenameDialogData *rename_data;
+	char             *utf8_old_name;
+	GtkWidget        *rename_dialog;
+
+	rename_data = g_new0 (RenameDialogData, 1);
+	rename_data->window = window;
+	rename_data->from_sidebar = from_sidebar;
+	rename_data->renaming_dir = FALSE;
+	rename_data->dir_in_archive = FALSE;
 
 	if (from_sidebar) {
-		path_to_rename = fr_window_get_selected_folder_in_tree_view (window);
-		if (path_to_rename == NULL)
+		rename_data->path_to_rename = fr_window_get_selected_folder_in_tree_view (window);
+		if (rename_data->path_to_rename == NULL) {
+			rename_dialog_data_free (rename_data);
 			return;
-		parent_dir = _g_path_remove_level (path_to_rename);
-		old_name = g_strdup (_g_path_get_basename (path_to_rename));
-		renaming_dir = TRUE;
+		}
+		rename_data->parent_dir = _g_path_remove_level (rename_data->path_to_rename);
+		rename_data->old_name = g_strdup (_g_path_get_basename (rename_data->path_to_rename));
+		rename_data->renaming_dir = TRUE;
 	}
 	else {
 		FrFileData *selected_item;
 
 		selected_item = fr_window_get_selected_item_from_file_list (window);
-		if (selected_item == NULL)
+		if (selected_item == NULL) {
+			rename_dialog_data_free (rename_data);
 			return;
+		}
 
-		renaming_dir = fr_file_data_is_dir (selected_item);
-		dir_in_archive = selected_item->dir && ! selected_item->list_dir;
-		original_path = g_strdup (selected_item->original_path);
+		rename_data->renaming_dir = fr_file_data_is_dir (selected_item);
+		rename_data->dir_in_archive = selected_item->dir && ! selected_item->list_dir;
+		rename_data->original_path = g_strdup (selected_item->original_path);
 
-		if (renaming_dir && ! dir_in_archive) {
-			parent_dir = g_strdup (fr_window_get_current_location (window));
-			old_name = g_strdup (selected_item->list_name);
-			path_to_rename = g_build_filename (parent_dir, old_name, NULL);
+		if (rename_data->renaming_dir && ! rename_data->dir_in_archive) {
+			rename_data->parent_dir = g_strdup (fr_window_get_current_location (window));
+			rename_data->old_name = g_strdup (selected_item->list_name);
+			rename_data->path_to_rename = g_build_filename (rename_data->parent_dir, rename_data->old_name, NULL);
 		}
 		else {
-			if (renaming_dir) {
-				path_to_rename = _g_path_remove_ending_separator (selected_item->full_path);
-				parent_dir = _g_path_remove_level (path_to_rename);
+			if (rename_data->renaming_dir) {
+				rename_data->path_to_rename = _g_path_remove_ending_separator (selected_item->full_path);
+				rename_data->parent_dir = _g_path_remove_level (rename_data->path_to_rename);
 			}
 			else {
-				path_to_rename = g_strdup (selected_item->original_path);
-				parent_dir = _g_path_remove_level (selected_item->full_path);
+				rename_data->path_to_rename = g_strdup (selected_item->original_path);
+				rename_data->parent_dir = _g_path_remove_level (selected_item->full_path);
 			}
-			old_name = g_strdup (selected_item->name);
+			rename_data->old_name = g_strdup (selected_item->name);
 		}
 
 		fr_file_data_free (selected_item);
 	}
 
- retry__rename_selection:
-	utf8_old_name = g_locale_to_utf8 (old_name, -1 ,0 ,0 ,0);
-	utf8_new_name = _gtk_request_dialog_run (GTK_WINDOW (window),
+	utf8_old_name = g_locale_to_utf8 (rename_data->old_name, -1 ,0 ,0 ,0);
+	rename_dialog = _gtk_request_dialog_new (GTK_WINDOW (rename_data->window),
 						 (GTK_DIALOG_DESTROY_WITH_PARENT
 						  | GTK_DIALOG_MODAL),
 						 _("Rename"),
-						 (renaming_dir ? _("_New folder name:") : _("_New file name:")),
+						 (rename_data->renaming_dir ? _("_New folder name:") : _("_New file name:")),
 						 utf8_old_name,
 						 1024,
 						 _GTK_LABEL_CANCEL,
 						 _("_Rename"));
+	g_signal_connect (rename_dialog,
+			  "response",
+			  G_CALLBACK (rename_dialog_response_cb),
+			  rename_data);
+	gtk_window_present (GTK_WINDOW (rename_dialog));
+
 	g_free (utf8_old_name);
-
-	if (utf8_new_name != NULL) {
-		char *new_name;
-		char *reason = NULL;
-
-		new_name = g_filename_from_utf8 (utf8_new_name, -1, 0, 0, 0);
-		g_free (utf8_new_name);
-
-		if (! valid_name (new_name, old_name, &reason)) {
-			char      *utf8_name = g_filename_display_name (new_name);
-			GtkWidget *dlg;
-
-			dlg = _gtk_error_dialog_new (GTK_WINDOW (window),
-						     GTK_DIALOG_DESTROY_WITH_PARENT,
-						     NULL,
-						     (renaming_dir ? _("Could not rename the folder") : _("Could not rename the file")),
-						     "%s",
-						     reason);
-			gtk_dialog_run (GTK_DIALOG (dlg));
-			gtk_widget_destroy (dlg);
-
-			g_free (reason);
-			g_free (utf8_name);
-			g_free (new_name);
-
-			goto retry__rename_selection;
-		}
-
-		if (name_is_present (window, parent_dir, new_name, &reason)) {
-			GtkWidget *dlg;
-
-			dlg = _gtk_message_dialog_new (GTK_WINDOW (window),
-						       GTK_DIALOG_MODAL,
-						       (renaming_dir ? _("Could not rename the folder") : _("Could not rename the file")),
-						       reason,
-						       _GTK_LABEL_CLOSE, GTK_RESPONSE_OK,
-						       NULL);
-			gtk_dialog_run (GTK_DIALOG (dlg));
-			gtk_widget_destroy (dlg);
-			g_free (reason);
-			g_free (new_name);
-			goto retry__rename_selection;
-		}
-
-		rename_selection (window,
-				  path_to_rename,
-				  old_name,
-				  new_name,
-				  parent_dir,
-				  renaming_dir,
-				  dir_in_archive,
-				  original_path);
-
-		g_free (new_name);
-	}
-
-	g_free (old_name);
-	g_free (parent_dir);
-	g_free (path_to_rename);
-	g_free (original_path);
 }
 
 
 /* -- fr_window_paste_selection -- */
 
 
-static void
-fr_clipboard_get (GtkClipboard     *clipboard,
-		  GtkSelectionData *selection_data,
-		  guint             info,
-		  gpointer          user_data_or_owner)
-{
-	FrWindow *window = user_data_or_owner;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	char     *data;
-
-	if (gtk_selection_data_get_target (selection_data) != FR_SPECIAL_URI_LIST)
-		return;
-
-	data = get_selection_data_from_clipboard_data (window, private->copy_data);
-	if (data != NULL) {
-		gtk_selection_data_set (selection_data,
-					gtk_selection_data_get_target (selection_data),
-					8,
-					(guchar *) data,
-					strlen (data));
-		g_free (data);
-	}
-}
-
-
-static void
-fr_clipboard_clear (GtkClipboard *clipboard,
-		    gpointer      user_data_or_owner)
-{
-	FrWindow *window = user_data_or_owner;
-	FrWindowPrivate *private = fr_window_get_instance_private (window);
-
-	if (private->copy_data != NULL) {
-		fr_clipboard_data_unref (private->copy_data);
-		private->copy_data = NULL;
-	}
-}
-
-
 GList *
 fr_window_get_selection (FrWindow   *window,
-		  	 gboolean    from_sidebar,
-		  	 char      **return_base_dir)
+			 gboolean    from_sidebar,
+			 char      **return_base_dir)
 {
 	GList *files;
 	char  *base_dir;
@@ -8601,29 +7707,21 @@ fr_window_get_selection (FrWindow   *window,
 static void
 fr_window_copy_or_cut_selection (FrWindow      *window,
 				 FrClipboardOp  op,
-			  	 gboolean       from_sidebar)
+				 gboolean       from_sidebar)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	GList        *files;
-	char         *base_dir;
-	GtkClipboard *clipboard;
+	GList *files;
+	char  *base_dir;
 
 	files = fr_window_get_selection (window, from_sidebar, &base_dir);
 
-	if (private->copy_data != NULL)
-		fr_clipboard_data_unref (private->copy_data);
-	private->copy_data = fr_clipboard_data_new ();
-	private->copy_data->files = files;
-	private->copy_data->op = op;
-	private->copy_data->base_dir = base_dir;
-
-	clipboard = gtk_clipboard_get (_fr_window_get_clipboard_name (window));
-	gtk_clipboard_set_with_owner (clipboard,
-				      clipboard_targets,
-				      G_N_ELEMENTS (clipboard_targets),
-				      fr_clipboard_get,
-				      fr_clipboard_clear,
-				      G_OBJECT (window));
+	if (app_clipboard != NULL)
+		fr_clipboard_data_unref (app_clipboard);
+	app_clipboard = fr_clipboard_data_new ();
+	app_clipboard->file = g_object_ref (private->archive_file);
+	app_clipboard->files = files;
+	app_clipboard->op = op;
+	app_clipboard->base_dir = base_dir;
 
 	fr_window_update_sensitivity (window);
 }
@@ -8854,8 +7952,8 @@ paste_from_archive_open_cb (GObject      *source_object,
 
 	fr_archive_action_started (private->copy_from_archive, FR_ACTION_LISTING_CONTENT);
 	fr_archive_list (private->copy_from_archive,
-	                 private->clipboard_data->password,
-	                 private->cancellable,
+			 private->clipboard_data->password,
+			 private->cancellable,
 			 paste_from_archive_list_ready_cb,
 			 window);
 }
@@ -8893,10 +7991,20 @@ fr_window_paste_from_clipboard_data (FrWindow        *window,
 		private->clipboard_data = data;
 	}
 
+	if (g_file_equal (data->file, private->archive_file) && (g_strcmp0 (data->current_dir, data->base_dir) == 0)) {
+		_gtk_error_dialog_run (GTK_WINDOW (window),
+				       _("Could not perform the operation"),
+				       "%s",
+				       _("Source and destination are the same."));
+		fr_clipboard_data_unref (private->clipboard_data);
+		private->clipboard_data = NULL;
+		return;
+	}
+
 	fr_window_set_current_action (window,
-					    FR_BATCH_ACTION_PASTE,
-					    fr_clipboard_data_ref (data),
-					    (GFreeFunc) fr_clipboard_data_unref);
+				      FR_BATCH_ACTION_PASTE,
+				      fr_clipboard_data_ref (data),
+				      (GFreeFunc) fr_clipboard_data_unref);
 
 	current_dir_relative = data->current_dir + 1;
 
@@ -8932,8 +8040,8 @@ fr_window_paste_from_clipboard_data (FrWindow        *window,
 	/**/
 
 	g_free (private->custom_action_message);
-	from_archive = _g_file_get_display_basename (data->file);
-	to_archive = _g_file_get_display_basename (private->archive_file);
+	from_archive = _g_file_get_display_name (data->file);
+	to_archive = _g_file_get_display_name (private->archive_file);
 	if (data->op == FR_CLIPBOARD_OP_CUT)
 		/* Translators: %s are archive filenames */
 		private->custom_action_message = g_strdup_printf (_("Moving the files from “%s” to “%s”"), from_archive, to_archive);
@@ -8944,7 +8052,7 @@ fr_window_paste_from_clipboard_data (FrWindow        *window,
 
 	_window_started_loading_file (window, data->file);
 	fr_archive_open (data->file,
-	                 private->cancellable,
+			 private->cancellable,
 			 paste_from_archive_open_cb,
 			 window);
 
@@ -8957,20 +8065,48 @@ static void
 fr_window_paste_selection_to (FrWindow   *window,
 			      const char *current_dir)
 {
-	GtkClipboard     *clipboard;
-	GtkSelectionData *selection_data;
-	FrClipboardData  *paste_data;
-
-	clipboard = gtk_clipboard_get (_fr_window_get_clipboard_name (window));
-	selection_data = gtk_clipboard_wait_for_contents (clipboard, FR_SPECIAL_URI_LIST);
-	if (selection_data == NULL)
+	if (app_clipboard == NULL)
 		return;
-
-	paste_data = get_clipboard_data_from_selection_data (window, (char*) gtk_selection_data_get_data (selection_data));
+	FrClipboardData *paste_data = fr_clipboard_data_dup (app_clipboard);
 	paste_data->current_dir = g_strdup (current_dir);
 	fr_window_paste_from_clipboard_data (window, paste_data);
+}
 
-	gtk_selection_data_free (selection_data);
+
+/* -- fr_window_paste_selection -- */
+
+
+static void
+paste_destination_dialog_response_cb (GtkDialog *dialog,
+				      int        response_id,
+				      gpointer   user_data)
+{
+	FrWindow *window = user_data;
+	char     *utf8_path;
+	char     *destination;
+	char     *current_dir;
+
+	if (response_id != GTK_RESPONSE_YES) {
+		gtk_window_destroy (GTK_WINDOW (dialog));
+		return;
+	}
+
+	utf8_path = _gth_request_dialog_get_text (dialog);
+	gtk_window_destroy (GTK_WINDOW (dialog));
+
+	if (utf8_path == NULL)
+		return;
+
+	destination = g_filename_from_utf8 (utf8_path, -1, NULL, NULL, NULL);
+	if (destination[0] != '/')
+		current_dir = g_build_filename (fr_window_get_current_location (window), destination, NULL);
+	else
+		current_dir = g_strdup (destination);
+	fr_window_paste_selection_to (window, current_dir);
+
+	g_free (current_dir);
+	g_free (destination);
+	g_free (utf8_path);
 }
 
 
@@ -8979,40 +8115,29 @@ fr_window_paste_selection (FrWindow *window,
 			   gboolean  from_sidebar)
 {
 	FrWindowPrivate *private = fr_window_get_instance_private (window);
-	char *utf8_path, *utf8_old_path, *destination;
-	char *current_dir;
+	char            *utf8_old_path;
+	GtkWidget       *destination_dialog;
 
 	if (private->list_mode == FR_WINDOW_LIST_MODE_FLAT)
 		return;
 
-	/**/
-
 	utf8_old_path = g_filename_to_utf8 (fr_window_get_current_location (window), -1, NULL, NULL, NULL);
-	utf8_path = _gtk_request_dialog_run (GTK_WINDOW (window),
-					       (GTK_DIALOG_DESTROY_WITH_PARENT
-						| GTK_DIALOG_MODAL),
-					       _("Paste Selection"),
-					       _("_Destination folder:"),
-					       utf8_old_path,
-					       1024,
-					       _GTK_LABEL_CANCEL,
-					       _("_Paste"));
+	destination_dialog = _gtk_request_dialog_new (GTK_WINDOW (window),
+						      (GTK_DIALOG_DESTROY_WITH_PARENT
+						       | GTK_DIALOG_MODAL),
+						      _("Paste Selection"),
+						      _("_Destination folder:"),
+						      utf8_old_path,
+						      1024,
+						      _GTK_LABEL_CANCEL,
+						      _("_Paste"));
+	g_signal_connect (destination_dialog,
+			  "response",
+			  G_CALLBACK (paste_destination_dialog_response_cb),
+			  window);
+	gtk_window_present (GTK_WINDOW (destination_dialog));
+
 	g_free (utf8_old_path);
-	if (utf8_path == NULL)
-		return;
-
-	destination = g_filename_from_utf8 (utf8_path, -1, NULL, NULL, NULL);
-	g_free (utf8_path);
-
-	if (destination[0] != '/')
-		current_dir = g_build_filename (fr_window_get_current_location (window), destination, NULL);
-	else
-		current_dir = g_strdup (destination);
-	g_free (destination);
-
-	fr_window_paste_selection_to (window, current_dir);
-
-	g_free (current_dir);
 }
 
 
@@ -9060,7 +8185,6 @@ fr_window_open_files_with_application (FrWindow *window,
 		uris = g_list_prepend (uris, g_file_get_uri (G_FILE (scan->data)));
 
 	context = gdk_display_get_app_launch_context (gtk_widget_get_display (GTK_WIDGET (window)));
-	gdk_app_launch_context_set_screen (context, gtk_widget_get_screen (GTK_WIDGET (window)));
 	gdk_app_launch_context_set_timestamp (context, 0);
 
 	if (! g_app_info_launch_uris (app, uris, G_APP_LAUNCH_CONTEXT (context), &error)) {
@@ -9283,13 +8407,13 @@ monitor_extracted_files (OpenFilesData *odata)
 
 
 #ifdef USE_NATIVE_APPCHOOSER
+
 static void
 open_extracted_files_with_native_appchooser (OpenFilesData *odata)
 {
-	GList               *file_list = odata->cdata->file_list;
-	GList               *scan;
-	GError              *error = NULL;
-	GtkWindow           *window;
+	GList     *file_list = odata->cdata->file_list;
+	GList     *scan;
+	GtkWindow *window;
 
 	g_return_if_fail (file_list != NULL);
 
@@ -9309,16 +8433,13 @@ open_extracted_files_with_native_appchooser (OpenFilesData *odata)
 	for (scan = file_list; scan; scan = scan->next) {
 		g_autofree char *uri;
 		uri = g_file_get_uri (G_FILE (scan->data));
-		if (!gtk_show_uri_on_window (window, uri, GDK_CURRENT_TIME, &error)) {
-			_gtk_error_dialog_run (window,
-					_("Could not perform the operation"),
-					"%s",
-					error->message);
-			g_clear_error (&error);
-		}
+		gtk_show_uri (window, uri, GDK_CURRENT_TIME);
 	}
 }
-#else
+
+#endif
+
+
 static void
 open_extracted_files_with_nonnative_appchooser (OpenFilesData *odata)
 {
@@ -9380,7 +8501,6 @@ open_extracted_files_with_nonnative_appchooser (OpenFilesData *odata)
 	}
 
 	context = gdk_display_get_app_launch_context (gtk_widget_get_display (GTK_WIDGET (odata->window)));
-	gdk_app_launch_context_set_screen (context, gtk_widget_get_screen (GTK_WIDGET (odata->window)));
 	gdk_app_launch_context_set_timestamp (context, 0);
 	if (! g_app_info_launch_uris (app, files_to_open, G_APP_LAUNCH_CONTEXT (context), &error)) {
 		_gtk_error_dialog_run (GTK_WINDOW (odata->window),
@@ -9394,17 +8514,19 @@ open_extracted_files_with_nonnative_appchooser (OpenFilesData *odata)
 	g_object_unref (app);
 	_g_string_list_free (files_to_open);
 }
-#endif
 
 
 static void
 fr_window_open_extracted_files (OpenFilesData *odata)
 {
 #ifdef USE_NATIVE_APPCHOOSER
-	open_extracted_files_with_native_appchooser (odata);
-#else
-	open_extracted_files_with_nonnative_appchooser (odata);
+	// Use the native appchooser only for a single file.
+	if (odata->cdata->file_list->next == NULL) {
+		open_extracted_files_with_native_appchooser (odata);
+	}
+	else
 #endif
+	open_extracted_files_with_nonnative_appchooser (odata);
 }
 
 
@@ -9737,11 +8859,11 @@ fr_window_exec_batch_action (FrWindow      *window,
 			FrWindowPrivate *private = fr_window_get_instance_private (window);
 
 			if ((private->progress_dialog != NULL) && (gtk_widget_get_parent (private->progress_dialog) != GTK_WIDGET (window))) {
-				gtk_widget_destroy (private->progress_dialog);
+				gtk_window_destroy (GTK_WINDOW (private->progress_dialog));
 				private->progress_dialog = NULL;
 			}
 		}
-		gtk_widget_destroy (GTK_WIDGET (window));
+		gtk_window_destroy (GTK_WINDOW (window));
 		break;
 
 	default:
@@ -9903,7 +9025,7 @@ fr_window_batch_stop (FrWindow *window)
 			       fr_window_signals[READY],
 			       0,
 			       NULL);
-		gtk_widget_destroy (GTK_WIDGET (window));
+		gtk_window_destroy (GTK_WINDOW (window));
 	}
 }
 
@@ -10121,4 +9243,13 @@ fr_window_extract_archive_and_continue (FrWindow      *window,
 					   FR_OVERWRITE_ASK,
 					   junk_paths,
 					   _fr_window_get_ask_to_open_destination (window));
+}
+
+
+void
+fr_window_focus_location (FrWindow *window)
+{
+	FrWindowPrivate *private = fr_window_get_instance_private (window);
+	if (private->list_mode == FR_WINDOW_LIST_MODE_AS_DIR)
+		gtk_widget_grab_focus (private->location_entry);
 }

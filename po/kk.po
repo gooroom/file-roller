@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: fileroller 3.4\n"
 "Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/file-roller/issues\n"
-"POT-Creation-Date: 2021-04-25 17:51+0000\n"
-"PO-Revision-Date: 2021-08-28 19:58+0500\n"
+"POT-Creation-Date: 2023-12-08 06:25+0000\n"
+"PO-Revision-Date: 2024-03-08 10:11+0500\n"
 "Last-Translator: Baurzhan Muftakhidinov <baurthefirst@gmail.com>\n"
 "Language-Team: Kazakh <kk_KZ@googlegroups.com>\n"
 "Language: kk\n"
@@ -16,9 +16,11 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: Poedit 3.0\n"
+"X-Generator: Poedit 3.4.2\n"
 
 #: data/org.gnome.FileRoller.appdata.xml.in:9
+#: data/org.gnome.FileRoller.desktop.in.in:3 src/fr-application-menu.c:131
+#: src/fr-application.c:473 src/fr-window.c:1868 src/fr-window.c:4579
 msgid "File Roller"
 msgstr "File Roller"
 
@@ -28,19 +30,18 @@ msgstr "Сығылған архивтер файлдарын ашу, түзет�
 
 #: data/org.gnome.FileRoller.appdata.xml.in:12
 msgid ""
-"Archive Manager (also known as File Roller) is the default GNOME application "
-"for opening, creating, and modifying archive and compressed archive files."
+"File Roller is a GNOME application for opening, creating, and modifying "
+"archive and compressed archive files."
 msgstr ""
-"Архивтерді басқарушысы (тағы File Roller ретінде белгілі) - бұл архивтер "
-"және сығылған архивтер файлдарын ашу, жасау және түзету үшін арналған GNOME "
-"қолданбасы."
+"File Roller  - бұл архивтер және сығылған архивтер файлдарын ашу, жасау және "
+"түзету үшін арналған GNOME қолданбасы."
 
 #: data/org.gnome.FileRoller.appdata.xml.in:16
 msgid ""
-"Archive Manager supports a wide range of different archive files, including:"
+"File Roller supports a wide range of different archive files, including:"
 msgstr ""
-"Архивтер басқарушысы әр түрлі архивтер файлдарының біршама пішімдерін "
-"қолдайды, соның ішінде:"
+"File Roller әр түрлі архивтер файлдарының біршама пішімдерін қолдайды, соның "
+"ішінде:"
 
 #: data/org.gnome.FileRoller.appdata.xml.in:20
 msgid "gzip archives (.tar.gz, .tgz)"
@@ -58,17 +59,16 @@ msgstr "zip архивтері (.zip)"
 msgid "xz archives (.tar.xz)"
 msgstr "xz архивтері (.tar.xz)"
 
-#: data/org.gnome.FileRoller.desktop.in.in:3 src/fr-application.c:456
-#: src/fr-window.c:2022 src/fr-window.c:5532
+#: data/org.gnome.FileRoller.desktop.in.in:4
 msgid "Archive Manager"
 msgstr "Архивтер басқарушысы"
 
-#: data/org.gnome.FileRoller.desktop.in.in:4
+#: data/org.gnome.FileRoller.desktop.in.in:5
 msgid "Create and modify an archive"
 msgstr "Архивті жасау және түзету"
 
 #. Translators: Search terms to find this application. Do NOT translate or localize the semicolons! The list MUST also end with a semicolon!
-#: data/org.gnome.FileRoller.desktop.in.in:6
+#: data/org.gnome.FileRoller.desktop.in.in:7
 msgid "zip;tar;extract;unpack;"
 msgstr "zip;tar;тарқату;"
 
@@ -180,12 +180,12 @@ msgstr ""
 "very-fast, fast, normal, maximum."
 
 #: data/org.gnome.FileRoller.gschema.xml:140
-#: data/org.gnome.FileRoller.gschema.xml:172
+#: data/org.gnome.FileRoller.gschema.xml:178
 msgid "Encrypt the archive header"
 msgstr "Архив тақырыптамасын шифрлеу"
 
 #: data/org.gnome.FileRoller.gschema.xml:141
-#: data/org.gnome.FileRoller.gschema.xml:173
+#: data/org.gnome.FileRoller.gschema.xml:179
 msgid ""
 "Whether to encrypt the archive header. If the header is encrypted the "
 "password will be required to list the archive content as well."
@@ -201,117 +201,106 @@ msgstr "Жаңалау файлдарды үстінен жазбау"
 msgid "Recreate the folders stored in the archive"
 msgstr "Архивте сақталған бумаларды қайта жасау"
 
-#: data/org.gnome.FileRoller.gschema.xml:177
+#: data/org.gnome.FileRoller.gschema.xml:183
 msgid "Show/hide the extra options"
 msgstr "Қосымша опцияларды көрсету/жасыру"
 
-#: data/org.gnome.FileRoller.gschema.xml:178
+#: data/org.gnome.FileRoller.gschema.xml:184
 msgid "Whether to show other options. If set the extra options will be shown."
 msgstr ""
 "Басқа опцияларды көрсету керек пе. Орнатылса, қосымша опциялар көрсетіледі."
 
-#: data/org.gnome.FileRoller.gschema.xml:182
+#: data/org.gnome.FileRoller.gschema.xml:188
 msgid "Default volume size"
 msgstr "Томның бастапқы өлшемі"
 
-#: data/org.gnome.FileRoller.gschema.xml:183
+#: data/org.gnome.FileRoller.gschema.xml:189
 msgid "The default size for volumes."
 msgstr "Томдар үшін бастапқы өлшем."
 
-#: nautilus/nautilus-fileroller.c:262
+#: nautilus/nautilus-fileroller.c:255
 msgid "Extract Here"
 msgstr "Осында тарқату"
 
 #. Translators: the current position is the current folder
-#: nautilus/nautilus-fileroller.c:264
+#: nautilus/nautilus-fileroller.c:257
 msgid "Extract the selected archive to the current position"
 msgstr "Таңдалған архивті ағымдағы жерге тарқату"
 
-#: nautilus/nautilus-fileroller.c:281
+#: nautilus/nautilus-fileroller.c:274
 msgid "Extract To…"
 msgstr "Қайда тарқату…"
 
-#: nautilus/nautilus-fileroller.c:282
+#: nautilus/nautilus-fileroller.c:275
 msgid "Extract the selected archive"
 msgstr "Таңдалған архивті тарқату"
 
-#: src/dlg-add.c:99
+#: src/dlg-add.c:103
 msgid "Could not add the files to the archive"
 msgstr "Файлдарды архивке қосу мүмкін емес"
 
-#: src/dlg-add.c:100
+#: src/dlg-add.c:104
 #, c-format
 msgid "You don’t have the right permissions to read files from folder “%s”"
 msgstr "Сізде \"%s\" бумасынан файлдарды оқу үшін керек құқығыңыз жоқ"
 
-#: src/dlg-add.c:167
+#: src/dlg-add.c:187
 msgctxt "Window title"
-msgid "Add Files"
-msgstr "Файлдарды қосу"
+msgid "Add"
+msgstr "Қосу"
 
-#: src/dlg-add.c:180
-msgid "_Options"
-msgstr "Опция_лар"
-
-#. load options
-#: src/dlg-add.c:189
-msgctxt "Action"
-msgid "Load Options"
-msgstr "Жүктеу опциялары"
-
-#. save options
-#: src/dlg-add.c:196
-msgctxt "Action"
-msgid "Save Options"
-msgstr "Сақтау опциялары"
-
-#. clear options
-#: src/dlg-add.c:203
-msgid "Reset Options"
-msgstr "Опцияларды тастау"
-
-#: src/dlg-add.c:745
+#: src/dlg-add.c:748
 msgctxt "Window title"
-msgid "Load Options"
-msgstr "Жүктеу опциялары"
+msgid "Options"
+msgstr "Опциялар"
 
-#: src/dlg-add.c:754
+#: src/dlg-add.c:759
 msgid "_Apply"
 msgstr "Іске _асыру"
 
-#: src/dlg-add.c:755 src/dlg-delete.c:136
-msgid "_Delete"
-msgstr "Ө_шіру"
-
-#: src/dlg-add.c:837
+#: src/dlg-add.c:882
 msgctxt "Window title"
 msgid "Save Options"
 msgstr "Сақтау опциялары"
 
-#: src/dlg-add.c:838
+#: src/dlg-add.c:883
 msgid "_Options Name:"
 msgstr "Опц_иялар аты:"
 
-#: src/dlg-ask-password.c:125
+#: src/dlg-ask-password.c:117
+msgctxt "Window title"
+msgid "Password"
+msgstr "Пароль"
+
+#: src/dlg-ask-password.c:123
 msgid "_OK"
 msgstr "_ОК"
 
 #. Translators: %s is a filename
-#: src/dlg-ask-password.c:148
+#: src/dlg-ask-password.c:146
 #, c-format
 msgid "Password required for “%s”"
 msgstr "\"%s\" үшін пароль керек"
 
-#: src/dlg-ask-password.c:157
+#: src/dlg-ask-password.c:155
 msgid "Wrong password."
 msgstr "Пароль қате."
 
-#: src/dlg-batch-add.c:88 src/fr-application.c:226 src/fr-application.c:262
-#: src/fr-application.c:584
+#: src/dlg-batch-add.c:98 src/fr-application.c:248 src/fr-application.c:286
+#: src/fr-application.c:582
 msgid "Compress"
 msgstr "Сығу"
 
-#: src/dlg-extract.c:95 src/fr-window.c:6921
+#: src/dlg-delete.c:127 src/ui/menus.ui:44 src/ui/menus.ui:80
+#: src/ui/menus.ui:116
+msgid "Delete"
+msgstr "Өшіру"
+
+#: src/dlg-delete.c:133
+msgid "_Delete"
+msgstr "Ө_шіру"
+
+#: src/dlg-extract.c:92 src/fr-window.c:5946
 #, c-format
 msgid ""
 "Destination folder “%s” does not exist.\n"
@@ -322,43 +311,50 @@ msgstr ""
 "\n"
 "Оны жасауды қалайсыз ба?"
 
-#: src/dlg-extract.c:103 src/fr-window.c:6929
+#: src/dlg-extract.c:99 src/fr-window.c:5953
 msgid "Create _Folder"
 msgstr "Буманы _жасау"
 
-#: src/dlg-extract.c:122 src/dlg-extract.c:139 src/dlg-extract.c:166
-#: src/fr-window.c:4410 src/fr-window.c:6845 src/fr-window.c:6850
-#: src/fr-window.c:6950 src/fr-window.c:6969 src/fr-window.c:6974
+#: src/dlg-extract.c:139 src/dlg-extract.c:171 src/dlg-extract.c:200
+#: src/fr-window.c:5851 src/fr-window.c:5856 src/fr-window.c:5976
+#: src/fr-window.c:5994 src/fr-window.c:5999
 msgid "Extraction not performed"
 msgstr "Тарқату орындалған жоқ"
 
-#: src/dlg-extract.c:123 src/fr-window.c:6946
+#: src/dlg-extract.c:140 src/fr-window.c:5971
 #, c-format
 msgid "Could not create the destination folder: %s."
 msgstr "Мақсат бумасын жасау мүмкін емес: %s."
 
-#: src/dlg-extract.c:167 src/fr-window.c:4637 src/fr-window.c:4739
+#: src/dlg-extract.c:201
 #, c-format
 msgid ""
 "You don’t have the right permissions to extract archives in the folder “%s”"
 msgstr "Сізде \"%s\" бумасында архивтерді тарқатуға құқығыңыз жоқ"
 
-#: src/dlg-extract.c:279
+#: src/dlg-extract.c:324 src/fr-application.c:322 src/fr-application.c:348
+#: src/fr-application.c:605
 msgctxt "Window title"
 msgid "Extract"
 msgstr "Тарқату"
 
-#: src/dlg-package-installer.c:111 src/dlg-package-installer.c:223
+#: src/dlg-open-with.c:57 src/fr-new-archive-dialog.c:293 src/fr-window.c:7917
+#: src/fr-window.c:8079 src/fr-window.c:8113 src/fr-window.c:8425
+msgid "Could not perform the operation"
+msgstr "Әрекетті орындау мүмкін емес"
+
+#: src/dlg-package-installer.c:107 src/dlg-package-installer.c:210
 msgid "There was an internal error trying to search for applications:"
 msgstr "Қолданбаларды іздеу кезінде ішкі қате орын алды:"
 
-#: src/dlg-package-installer.c:292 src/dlg-package-installer.c:301
-#: src/dlg-package-installer.c:328 src/fr-archive.c:747 src/fr-window.c:4077
-#: src/fr-window.c:7652 src/fr-window.c:8009 src/fr-window.c:9524
+#: src/dlg-package-installer.c:279 src/dlg-package-installer.c:288
+#: src/dlg-package-installer.c:317 src/fr-archive.c:756
+#: src/fr-new-archive-dialog.c:239 src/fr-window.c:3547 src/fr-window.c:6708
+#: src/fr-window.c:7074 src/fr-window.c:8648
 msgid "Archive type not supported."
 msgstr "Архив түріне қолдау жоқ."
 
-#: src/dlg-package-installer.c:311
+#: src/dlg-package-installer.c:300
 #, c-format
 msgid ""
 "There is no command installed for %s files.\n"
@@ -367,31 +363,38 @@ msgstr ""
 "%s файлдары үшін команда орнатылмаған.\n"
 "Бұл файлды ашу үшін команданы іздеуді қалайсыз ба?"
 
-#: src/dlg-package-installer.c:315
+#: src/dlg-package-installer.c:304
 msgid "Could not open this file type"
 msgstr "Файлдың бұл түрін ашу мүмкін емес"
 
-#: src/dlg-package-installer.c:318
+#: src/dlg-package-installer.c:307
 msgid "_Search Command"
 msgstr "К_оманда іздеу"
 
-#: src/dlg-password.c:109
+#: src/dlg-password.c:92 src/ui/new-archive-dialog.ui:58
+msgid "Password"
+msgstr "Пароль"
+
+#: src/dlg-password.c:104
 #, c-format
 msgid "Enter a password for “%s”"
 msgstr "\"%s\" үшін парольді енгізіңіз"
 
-#: src/dlg-prop.c:107
-#, c-format
-msgid "%s Properties"
-msgstr "%s қасиеттері"
+#: src/dlg-prop.c:72
+msgid "Properties"
+msgstr "Қасиеттері"
 
-#: src/dlg-update.c:162
+#: src/dlg-prop.c:110 src/fr-window.c:1479 src/fr-window.c:1507
+msgid "%d %B %Y, %H:%M"
+msgstr "%d %B %Y, %H:%M"
+
+#: src/dlg-update.c:172
 #, c-format
 msgid "Update the file “%s” in the archive “%s”?"
 msgstr "\"%s\" файлын \"%s\" архив ішінде жаңарту керек пе?"
 
 #. secondary text
-#: src/dlg-update.c:174 src/dlg-update.c:200
+#: src/dlg-update.c:184 src/dlg-update.c:210
 #, c-format
 msgid ""
 "The file has been modified with an external application. If you don’t update "
@@ -403,110 +406,106 @@ msgstr[0] ""
 "Сыртқы бағдарламамен түзетілген %d файл бар. Ол файл(дар)ды архивте "
 "жаңартпасаңыз, өзгерістер жоғалады."
 
-#: src/dlg-update.c:190
+#: src/dlg-update.c:200
 #, c-format
 msgid "Update the files in the archive “%s”?"
 msgstr "\"%s\" архиві ішінде файлдарды жаңарту керек пе?"
 
-#: src/dlg-update.c:319 src/dlg-update.c:332
+#: src/dlg-update.c:315 src/dlg-update.c:329
 msgid "_Update"
 msgstr "_Жаңарту"
 
-#: src/dlg-update.c:323
-msgid "Update Files"
-msgstr "Файлдарды жаңарту"
+#: src/dlg-update.c:319
+msgctxt "Window title"
+msgid "Update"
+msgstr "Жаңарту"
 
-#: src/fr-application-menu.c:130
-msgid "Copyright © 2001–2014 Free Software Foundation, Inc."
-msgstr "Copyright © 2001–2014 Free Software Foundation, Inc."
+#: src/fr-application-menu.c:134
+msgid "Copyright © 2001–2023 Free Software Foundation, Inc."
+msgstr "Copyright © 2001–2023 Free Software Foundation, Inc."
 
-#: src/fr-application-menu.c:131
+#: src/fr-application-menu.c:135
 msgid "An archive manager for GNOME."
 msgstr "GNOME үшін архивтер басқарушысы."
 
-#: src/fr-application-menu.c:134
+#: src/fr-application-menu.c:141
 msgid "translator-credits"
 msgstr "Baurzhan Muftakhidinov <baurthefirst@gmail.com>"
 
-#: src/fr-application.c:61
+#: src/fr-application.c:58
 msgid "Add files to the specified archive and quit the program"
 msgstr "Көрсетілген архивке файлдарды қосу мен бағдарламадан шығу"
 
-#: src/fr-application.c:62
+#: src/fr-application.c:59
 msgid "ARCHIVE"
 msgstr "АРХИВ"
 
-#: src/fr-application.c:65
+#: src/fr-application.c:62
 msgid "Add files asking the name of the archive and quit the program"
 msgstr "Атын сұрап, архивке файлдарды қосу мен бағдарламадан шығу"
 
-#: src/fr-application.c:69
+#: src/fr-application.c:66
 msgid "Extract archives to the specified folder and quit the program"
 msgstr "Көрсетілген бумаға файлдарды тарқату мен бағдарламадан шығу"
 
-#: src/fr-application.c:70 src/fr-application.c:82
+#: src/fr-application.c:67 src/fr-application.c:79
 msgid "FOLDER"
 msgstr "БУМА"
 
-#: src/fr-application.c:73
+#: src/fr-application.c:70
 msgid "Extract archives asking the destination folder and quit the program"
 msgstr "Атын сұрап, бумаға файлдарды тарқату мен бағдарламадан шығу"
 
-#: src/fr-application.c:77
+#: src/fr-application.c:74
 msgid ""
 "Extract the contents of the archives in the archive folder and quit the "
 "program"
 msgstr "Архивтер құрамасын архив бумасына тарқату мен қолданбадан шығу"
 
-#: src/fr-application.c:81
+#: src/fr-application.c:78
 msgid "Default folder to use for the “--add” and “--extract” commands"
 msgstr "\"--add\" және \"--extract\" командалары қолданатын бума"
 
-#: src/fr-application.c:85
+#: src/fr-application.c:82
 msgid "Create destination folder without asking confirmation"
 msgstr "Мақсат бумасын растауды сұрамай жасау"
 
-#: src/fr-application.c:89
+#: src/fr-application.c:86
 msgid "Use the notification system to notify the operation completion"
 msgstr "Әрекеттің аяқталғаны жөнінде хабарлау үшін хабарлама жүйесін қолдану"
 
-#: src/fr-application.c:92
+#: src/fr-application.c:89
 msgid "Start as a service"
 msgstr "Қызмет түрінде іске қосу"
 
-#: src/fr-application.c:95
+#: src/fr-application.c:92
 msgid "Show version"
 msgstr "Нұсқасын көрсету"
 
-#: src/fr-application.c:298 src/fr-application.c:324 src/fr-application.c:607
-msgctxt "Window title"
-msgid "Extract archive"
-msgstr "Архивті тарқату"
-
-#: src/fr-application.c:487
+#: src/fr-application.c:493
 msgid "— Create and modify an archive"
 msgstr "- Архивті жасау немесе түзету"
 
-#: src/fr-archive.c:1848
+#: src/fr-archive.c:1866
 msgid "You don’t have the right permissions."
 msgstr "Сізде керек құқығыңыз жоқ."
 
-#: src/fr-archive.c:1848
+#: src/fr-archive.c:1866
 msgid "This archive type cannot be modified"
 msgstr "Архив түрін өзгертуге болмайды"
 
-#: src/fr-archive.c:1862 src/fr-new-archive-dialog.c:480
+#: src/fr-archive.c:1880 src/fr-new-archive-dialog.c:676
 msgid "You can’t add an archive to itself."
 msgstr "Сіз архивті оның өзіне қоса алмайсыз."
 
 #. Translators: %s is a filename.
-#: src/fr-command-7z.c:288 src/fr-command-rar.c:495 src/fr-command-tar.c:325
+#: src/fr-command-7z.c:296 src/fr-command-rar.c:495 src/fr-command-tar.c:325
 #, c-format
 msgid "Adding “%s”"
 msgstr "\"%s\" қосу"
 
 #. Translators: %s is a filename.
-#: src/fr-command-7z.c:441 src/fr-command-rar.c:627 src/fr-command-tar.c:446
+#: src/fr-command-7z.c:449 src/fr-command-rar.c:627 src/fr-command-tar.c:446
 #, c-format
 msgid "Extracting “%s”"
 msgstr "\"%s\" тарқату"
@@ -517,7 +516,7 @@ msgstr "\"%s\" тарқату"
 msgid "Removing “%s”"
 msgstr "\"%s\" өшіру"
 
-#: src/fr-command-rar.c:758
+#: src/fr-command-rar.c:749
 #, c-format
 msgid "Could not find the volume: %s"
 msgstr "Томды табу мүмкін емес: %s"
@@ -534,41 +533,83 @@ msgstr "Архивті қайта сығу"
 msgid "Decompressing archive"
 msgstr "Архивті тарқату"
 
-#: src/fr-command.c:597
+#: src/fr-command.c:604
 #, c-format
 msgid "Archive not found"
 msgstr "Архив табылмады"
 
-#: src/fr-file-selector-dialog.c:765 src/fr-file-selector-dialog.c:810
+#: src/fr-file-selector-dialog.c:597 src/fr-file-selector-dialog.c:610
+msgid "Could not create the folder"
+msgstr "Буманы жасау мүмкін емес"
+
+#: src/fr-file-selector-dialog.c:635
+msgctxt "Window title"
+msgid "New Folder"
+msgstr "Жаңа бума"
+
+#: src/fr-file-selector-dialog.c:636
+msgid "_Name:"
+msgstr "_Аты:"
+
+#: src/fr-file-selector-dialog.c:797
+msgid "New Folder"
+msgstr "Жаңа бума"
+
+#: src/fr-file-selector-dialog.c:915 src/fr-file-selector-dialog.c:960
 msgid "Could not load the location"
 msgstr "Орналасуды жүктеу мүмкін емес"
 
-#: src/fr-new-archive-dialog.c:354 src/fr-new-archive-dialog.c:373
-#: src/fr-new-archive-dialog.c:389 src/fr-new-archive-dialog.c:438
-#: src/fr-new-archive-dialog.c:456 src/fr-new-archive-dialog.c:478
-#: src/fr-window.c:3034
+#: src/fr-location-bar.c:210
+msgid "Previous visited location"
+msgstr "Алдыңғы қаралған жер"
+
+#: src/fr-location-bar.c:218
+msgid "Next visited location"
+msgstr "Келесі қаралған жер"
+
+#: src/fr-location-bar.c:226
+msgid "Parent location"
+msgstr "Аталық бума орналасуы"
+
+#. Translators: after the colon there is a folder name.
+#: src/fr-location-bar.c:236 src/fr-window.c:4919
+msgid "_Location:"
+msgstr "Орна_ласуы:"
+
+#: src/fr-new-archive-dialog.c:315
+msgctxt "Window title"
+msgid "New Archive"
+msgstr "Жаңа архив"
+
+#: src/fr-new-archive-dialog.c:535
+msgid "Could not delete the old archive."
+msgstr "Ескі архивті өшіру мүмкін емес."
+
+#: src/fr-new-archive-dialog.c:576 src/fr-new-archive-dialog.c:592
+#: src/fr-new-archive-dialog.c:632 src/fr-new-archive-dialog.c:651
+#: src/fr-new-archive-dialog.c:674 src/fr-window.c:2720
 msgid "Could not create the archive"
 msgstr "Архивті жасау мүмкін емес"
 
-#: src/fr-new-archive-dialog.c:356 src/fr-new-archive-dialog.c:375
+#: src/fr-new-archive-dialog.c:578
 msgid "You have to specify an archive name."
 msgstr "Сізге архив атын көрсету керек."
 
-#: src/fr-new-archive-dialog.c:440
+#: src/fr-new-archive-dialog.c:634
 msgid "You don’t have permission to create an archive in this folder"
 msgstr "Сізде бұл бумада архивті жасауға құқығыңыз жоқ"
 
 #. Translators: the name references to a filename.  This message can appear when renaming a file.
-#: src/fr-new-archive-dialog.c:458 src/fr-window.c:8323
+#: src/fr-new-archive-dialog.c:653 src/glib-utils.c:1182
 msgid "New name is the same as old one, please type other name."
 msgstr "Жаңа аты ескі атына сәйкес, басқасын көрсетіңіз."
 
-#: src/fr-new-archive-dialog.c:501
+#: src/fr-new-archive-dialog.c:697
 #, c-format
 msgid "A file named “%s” already exists.  Do you want to replace it?"
 msgstr "\"%s\" деп аталатын файл бар болып тұр. Оны алмастыруды қалайсыз ба?"
 
-#: src/fr-new-archive-dialog.c:502
+#: src/fr-new-archive-dialog.c:698
 #, c-format
 msgid ""
 "The file already exists in “%s”.  Replacing it will overwrite its contents."
@@ -576,340 +617,326 @@ msgstr ""
 "Файл \"%s\" ішінде бар болып тұр.  Оны алмастырсаңыз, құрамасы үстінен "
 "жазылады."
 
-#: src/fr-new-archive-dialog.c:508 src/fr-window.c:6765
+#: src/fr-new-archive-dialog.c:705 src/fr-window.c:5770
 msgid "_Replace"
 msgstr "Ал_мастыру"
 
-#: src/fr-new-archive-dialog.c:523
-msgid "Could not delete the old archive."
-msgstr "Ескі архивті өшіру мүмкін емес."
+#. Translators: this is the name of the home directory.
+#: src/fr-places-sidebar.c:274 src/fr-window.c:4913
+msgid "Home"
+msgstr "Үйге"
 
-#: src/fr-window-actions-callbacks.c:289
+#: src/fr-window-actions-callbacks.c:330
 msgctxt "Window title"
 msgid "Open"
 msgstr "Ашу"
 
-#: src/fr-window-actions-callbacks.c:302
+#: src/fr-window-actions-callbacks.c:342
 msgid "All archives"
 msgstr "Барлық архивтер"
 
-#: src/fr-window-actions-callbacks.c:309
+#: src/fr-window-actions-callbacks.c:349
 msgid "All files"
 msgstr "Барлық файлдар"
 
-#: src/fr-window.c:1226
+#: src/fr-window.c:1108
 msgid "Operation completed"
 msgstr "Әрекет аяқталды"
 
-#: src/fr-window.c:1639
+#: src/fr-window.c:1487
 msgid "Folder"
 msgstr "Бума"
 
-#: src/fr-window.c:2029
+#: src/fr-window.c:1875
 msgid "[read only]"
 msgstr "[тек оқу]"
 
-#: src/fr-window.c:2168
-#, c-format
-msgid "Could not display the folder “%s”"
-msgstr "\"%s\" бумасын көрсету мүмкін емес"
-
 #. Translators: %s is a filename
-#: src/fr-window.c:2341 src/fr-window.c:2379
+#: src/fr-window.c:2034 src/fr-window.c:2072
 #, c-format
 msgid "Creating “%s”"
 msgstr "\"%s\" жасау"
 
 #. Translators: %s is a filename
-#: src/fr-window.c:2345
+#: src/fr-window.c:2038
 #, c-format
 msgid "Loading “%s”"
 msgstr "\"%s\" жүктеу"
 
 #. Translators: %s is a filename
-#: src/fr-window.c:2349
+#: src/fr-window.c:2042
 #, c-format
 msgid "Reading “%s”"
 msgstr "\"%s\" оқу"
 
 #. Translators: %s is a filename
-#: src/fr-window.c:2353
+#: src/fr-window.c:2046
 #, c-format
 msgid "Deleting the files from “%s”"
 msgstr "\"%s\" ішінен файлдарды өшіру"
 
 #. Translators: %s is a filename
-#: src/fr-window.c:2357
+#: src/fr-window.c:2050
 #, c-format
 msgid "Testing “%s”"
 msgstr "\"%s\" сынау"
 
-#: src/fr-window.c:2360
+#: src/fr-window.c:2053
 msgid "Getting the file list"
 msgstr "Файлдар тізімін алу"
 
 #. Translators: %s is a filename
-#: src/fr-window.c:2364
+#: src/fr-window.c:2057
 #, c-format
 msgid "Copying the files to add to “%s”"
 msgstr "\"%s\" ішіне қосу үшін файларды көшіру"
 
 #. Translators: %s is a filename
-#: src/fr-window.c:2368
+#: src/fr-window.c:2061
 #, c-format
 msgid "Adding the files to “%s”"
 msgstr "\"%s\" ішіне файлдарды қосу"
 
 #. Translators: %s is a filename
-#: src/fr-window.c:2372
+#: src/fr-window.c:2065
 #, c-format
 msgid "Extracting the files from “%s”"
 msgstr "\"%s\" ішінен файлдарды тарқату"
 
-#: src/fr-window.c:2375
+#: src/fr-window.c:2068
 msgid "Copying the extracted files to the destination"
 msgstr "Тарқатылған файлдарды мақсат бумасына көшіру"
 
 #. Translators: %s is a filename
-#: src/fr-window.c:2384
+#: src/fr-window.c:2077
 #, c-format
 msgid "Saving “%s”"
 msgstr "\"%s\" сақтау"
 
 #. Translators: %s is a filename
-#: src/fr-window.c:2391
+#: src/fr-window.c:2084
 #, c-format
 msgid "Renaming the files in “%s”"
 msgstr "\"%s\" ішінде файлдар аттарын ауыстыру"
 
 #. Translators: %s is a filename
-#: src/fr-window.c:2395
+#: src/fr-window.c:2088
 #, c-format
 msgid "Updating the files in “%s”"
 msgstr "\"%s\" ішінде файлдарды жаңарту"
 
-#: src/fr-window.c:2683
+#: src/fr-window.c:2379
 #, c-format
 msgid "%d file remaining"
 msgid_plural "%'d files remaining"
 msgstr[0] "%d файл қалды"
 
-#: src/fr-window.c:2687 src/fr-window.c:3311
+#: src/fr-window.c:2383 src/fr-window.c:3006
 msgid "Please wait…"
 msgstr "Күте тұрыңыз…"
 
-#: src/fr-window.c:2805
+#: src/fr-window.c:2485
 msgid "Extraction completed successfully"
 msgstr "Тарқату сәтті аяқталды"
 
-#: src/fr-window.c:2808
+#: src/fr-window.c:2488
 msgid "_Show the Files"
 msgstr "Ф_айлдарды көрсету"
 
 #. Translators: %s is a filename
-#: src/fr-window.c:2825 src/fr-window.c:6250
+#: src/fr-window.c:2506 src/fr-window.c:5274
 #, c-format
 msgid "“%s” created successfully"
 msgstr "\"%s\" сәтті жасалды"
 
-#: src/fr-window.c:2832
+#: src/fr-window.c:2513
 msgid "_Open the Archive"
 msgstr "_Архивті ашу"
 
-#: src/fr-window.c:2920 src/fr-window.c:3090
+#: src/fr-window.c:2603 src/fr-window.c:2777
 msgid "Command exited abnormally."
 msgstr "Команды дұрыс аяқталмады."
 
-#: src/fr-window.c:3039
+#: src/fr-window.c:2725
 msgid "An error occurred while extracting files."
 msgstr "Файлдарды тарқату кезінде қате кетті."
 
-#: src/fr-window.c:3045
+#: src/fr-window.c:2731
 #, c-format
 msgid "Could not open “%s”"
 msgstr "\"%s\" ашу мүмкін емес"
 
-#: src/fr-window.c:3050
+#: src/fr-window.c:2736
 msgid "An error occurred while loading the archive."
 msgstr "Архивті жүктеу кезінде қате кетті."
 
-#: src/fr-window.c:3054
+#: src/fr-window.c:2740
 msgid "An error occurred while deleting files from the archive."
 msgstr "Архивтен файлдарды өшіру кезінде қате кетті."
 
-#: src/fr-window.c:3060
+#: src/fr-window.c:2746
 msgid "An error occurred while adding files to the archive."
 msgstr "Архивке файлдарды қосу кезінде қате кетті."
 
-#: src/fr-window.c:3064
+#: src/fr-window.c:2750
 msgid "An error occurred while testing archive."
 msgstr "Архивті сынау кезінде қате кетті."
 
-#: src/fr-window.c:3069
+#: src/fr-window.c:2755
 msgid "An error occurred while saving the archive."
 msgstr "Архивті сақтау кезінде қате кетті."
 
-#: src/fr-window.c:3073
+#: src/fr-window.c:2759
 msgid "An error occurred while renaming the files."
 msgstr "Файлдар аттарын ауыстыру кезінде қате кетті."
 
-#: src/fr-window.c:3077
+#: src/fr-window.c:2763
 msgid "An error occurred while updating the files."
 msgstr "Файлдарды жаңарту кезінде қате кетті."
 
-#: src/fr-window.c:3081
+#: src/fr-window.c:2767
 msgid "An error occurred."
 msgstr "Қате кетті."
 
-#: src/fr-window.c:3087
+#: src/fr-window.c:2773
 msgid "Command not found."
 msgstr "Команда табылмады."
 
-#: src/fr-window.c:3243
+#: src/fr-window.c:2942
 msgid "Test Result"
 msgstr "Нәтижені тексеру"
 
-#: src/fr-window.c:4202 src/fr-window.c:9007 src/fr-window.c:9041
-#: src/fr-window.c:9321
-msgid "Could not perform the operation"
-msgstr "Әрекетті орындау мүмкін емес"
+#: src/fr-window.c:3698 src/fr-window.c:6513
+msgid "New Archive"
+msgstr "Жаңа архив"
 
-#: src/fr-window.c:4227
+#: src/fr-window.c:3736
 msgid ""
 "Do you want to add this file to the current archive or open it as a new "
 "archive?"
 msgstr ""
 "Осы файлды ағымдағы архивке қосу, не оны жаңа архив ретінде ашу керек пе?"
 
-#: src/fr-window.c:4256
+#: src/fr-window.c:3760
 msgid "Do you want to create a new archive with these files?"
 msgstr "Осы файлдардан жаңа архивті жасауды қалайсыз ба?"
 
-#: src/fr-window.c:4259
+#: src/fr-window.c:3763
 msgid "Create _Archive"
 msgstr "_Архивті жасау"
 
-#: src/fr-window.c:4288 src/fr-window.c:7460
-msgid "New Archive"
-msgstr "Жаңа архив"
-
-#: src/fr-window.c:5002
+#: src/fr-window.c:4026
 msgid "Folders"
 msgstr "Бумалар"
 
-#: src/fr-window.c:5040 src/ui/file-selector.ui:221
+#: src/fr-window.c:4076 src/ui/file-selector.ui:116
 msgctxt "File"
 msgid "Size"
 msgstr "Өлшемі"
 
-#: src/fr-window.c:5041
+#: src/fr-window.c:4077
 msgctxt "File"
 msgid "Type"
 msgstr "Түрі"
 
-#: src/fr-window.c:5042 src/ui/file-selector.ui:237
+#: src/fr-window.c:4078 src/ui/file-selector.ui:135
 msgctxt "File"
 msgid "Modified"
 msgstr "Өзгертілген"
 
-#: src/fr-window.c:5043
+#: src/fr-window.c:4079
 msgctxt "File"
 msgid "Location"
 msgstr "Орналасуы"
 
-#: src/fr-window.c:5052 src/ui/file-selector.ui:190
+#: src/fr-window.c:4088 src/ui/file-selector.ui:80
 msgctxt "File"
 msgid "Name"
 msgstr "Аты"
 
-#: src/fr-window.c:5804 src/ui/extract-dialog-options.ui:20
-msgctxt "Action"
-msgid "Extract"
-msgstr "Тарқату"
+#: src/fr-window.c:4815
+msgid "No Archive Opened"
+msgstr "Ешбір архив ашылмаған"
 
-#: src/fr-window.c:5808
+#: src/fr-window.c:4816
+msgid "Open an archive or create a new one."
+msgstr "Архивті ашу немесе жаңа архивті жасау."
+
+#: src/fr-window.c:4858
+msgctxt "Action"
+msgid "_Extract…"
+msgstr "_Тарқату…"
+
+#: src/fr-window.c:4863
+msgid "Extract Files"
+msgstr "Файлдарды тарқату"
+
+#: src/fr-window.c:4867
 msgctxt "Action"
 msgid "Add Files"
 msgstr "Файлдарды қосу"
 
-#: src/fr-window.c:5813 src/fr-window.c:5843
-msgid "Find files by name"
-msgstr "Файлдарды аттары бойынша табу"
+#: src/fr-window.c:4884
+msgid "Main Menu"
+msgstr "Басты мәзір"
 
-#: src/fr-window.c:5860
-msgid "Go to the previous visited location"
-msgstr "Алдыңғы жерге өту"
+#: src/fr-window.c:4892
+msgid "Search"
+msgstr "Іздеу"
 
-#: src/fr-window.c:5865
-msgid "Go to the next visited location"
-msgstr "Келесі жерге өту"
+#: src/fr-window.c:4907
+msgid "Back"
+msgstr "Артқа"
 
-#: src/fr-window.c:5875
-msgid "Go to the home location"
-msgstr "Үй бумасына өту"
+#: src/fr-window.c:4909
+msgid "Forward"
+msgstr "Алға"
 
-#. Translators: after the colon there is a folder name.
-#: src/fr-window.c:5884 src/ui/file-selector.ui:98
-#: src/ui/new-archive-dialog.ui:93
-msgid "_Location:"
-msgstr "Орна_ласуы:"
+#: src/fr-window.c:4911
+msgid "Up"
+msgstr "Жоғары"
 
-#: src/fr-window.c:6264 src/ui/menus.ui:7 src/ui/menus.ui:47 src/ui/menus.ui:83
+#: src/fr-window.c:5279 src/ui/menus.ui:7 src/ui/menus.ui:52 src/ui/menus.ui:88
 msgctxt "Action"
 msgid "Open"
 msgstr "Ашу"
 
-#: src/fr-window.c:6753
+#: src/fr-window.c:5758
 #, c-format
 msgid "Replace file “%s”?"
 msgstr "\"%s\" файлын алмастыру керек пе?"
 
-#: src/fr-window.c:6756
+#: src/fr-window.c:5761
 #, c-format
 msgid "Another file with the same name already exists in “%s”."
 msgstr "\"%s\" ішінде аттас файл бар болып тұр."
 
-#: src/fr-window.c:6762
+#: src/fr-window.c:5767
 msgid "Replace _All"
 msgstr "Б_арлығын алмастыру"
 
-#: src/fr-window.c:6763
+#: src/fr-window.c:5768
 msgid "Replace _Nothing"
 msgstr "Еш_нәрсені алмастырмау"
 
-#: src/fr-window.c:6764
+#: src/fr-window.c:5769
 msgid "_Skip"
 msgstr "Атта_п кету"
 
-#: src/fr-window.c:7644 src/fr-window.c:8001
+#: src/fr-window.c:6700 src/fr-window.c:7066
 #, c-format
 msgid "Could not save the archive “%s”"
 msgstr "\"%s\" архивін сақтау мүмкін емес"
 
-#: src/fr-window.c:7771
+#: src/fr-window.c:6832
 msgid "Save"
 msgstr "Сақтау"
 
-#: src/fr-window.c:8095
+#: src/fr-window.c:7159
 msgid "Last Output"
 msgstr "Соңғы шығару"
 
-#. Translators: the name references to a filename.  This message can appear when renaming a file.
-#: src/fr-window.c:8318
-msgid "New name is void, please type a name."
-msgstr "Көрсетілген аты бос, басқасын көрсетіңіз."
-
-#. Translators: the %s references to a filename.  This message can appear when renaming a file.
-#: src/fr-window.c:8328
-#, c-format
-msgid ""
-"Name “%s” is not valid because it contains at least one of the following "
-"characters: %s, please type other name."
-msgstr ""
-"\"%s\" аты қате, өйткені оның құрамында келесі таңбалардың кем дегенде "
-"біреуі бар: %s, басқа атын көрсетіңіз."
-
-#: src/fr-window.c:8364
+#: src/fr-window.c:7394
 #, c-format
 msgid ""
 "A folder named “%s” already exists.\n"
@@ -920,11 +947,11 @@ msgstr ""
 "\n"
 "%s"
 
-#: src/fr-window.c:8364 src/fr-window.c:8366
+#: src/fr-window.c:7394 src/fr-window.c:7396
 msgid "Please use a different name."
 msgstr "Басқа атауды қолданыңыз."
 
-#: src/fr-window.c:8366
+#: src/fr-window.c:7396
 #, c-format
 msgid ""
 "A file named “%s” already exists.\n"
@@ -935,70 +962,78 @@ msgstr ""
 "\n"
 "%s"
 
-#: src/fr-window.c:8436
-msgid "Rename"
-msgstr "Атын өзгерту"
-
-#: src/fr-window.c:8437
-msgid "_New folder name:"
-msgstr "Жаңа бу_ма аты:"
-
-#: src/fr-window.c:8437
-msgid "_New file name:"
-msgstr "Жаңа фа_йл аты:"
-
-#: src/fr-window.c:8441
-msgid "_Rename"
-msgstr "Атын ауысты_ру"
-
-#: src/fr-window.c:8458 src/fr-window.c:8476
+#: src/fr-window.c:7468 src/fr-window.c:7483
 msgid "Could not rename the folder"
 msgstr "Бума атын ауыстыру мүмкін емес"
 
-#: src/fr-window.c:8458 src/fr-window.c:8476
+#: src/fr-window.c:7468 src/fr-window.c:7483
 msgid "Could not rename the file"
 msgstr "Файл атын ауыстыру мүмкін емес"
 
+#: src/fr-window.c:7571
+msgid "Rename"
+msgstr "Атын өзгерту"
+
+#: src/fr-window.c:7572
+msgid "_New folder name:"
+msgstr "Жаңа бу_ма аты:"
+
+#: src/fr-window.c:7572
+msgid "_New file name:"
+msgstr "Жаңа фа_йл аты:"
+
+#: src/fr-window.c:7576
+msgid "_Rename"
+msgstr "Атын ауысты_ру"
+
+#: src/fr-window.c:7919
+msgid "Source and destination are the same."
+msgstr "Қайнар көз бен мақсат бірдей болып тұр."
+
 #. Translators: %s are archive filenames
-#: src/fr-window.c:8914
+#: src/fr-window.c:7968
 #, c-format
 msgid "Moving the files from “%s” to “%s”"
 msgstr "Файлдарды \"%s\" ішінен \"%s\" ішіне жылжыту"
 
 #. Translators: %s are archive filenames
-#: src/fr-window.c:8917
+#: src/fr-window.c:7971
 #, c-format
 msgid "Copying the files from “%s” to “%s”"
 msgstr "Файлдарды \"%s\" ішінен \"%s\" ішіне көшіру"
 
-#: src/fr-window.c:8968
+#: src/fr-window.c:8049
 msgid "Paste Selection"
 msgstr "Ерекшеленгенді кірістіру"
 
-#: src/fr-window.c:8969
+#: src/fr-window.c:8050
 msgid "_Destination folder:"
 msgstr "Мақ_сат бумасы:"
 
-#: src/fr-window.c:8973 src/ui/app-menubar.ui:61
+#: src/fr-window.c:8054
 msgid "_Paste"
 msgstr "_Кірістіру"
 
-#. This is the time format used in the "Date Modified" column and
-#. * in the Properties dialog.  See the man page of strftime for an
-#. * explanation of the values.
-#: src/glib-utils.c:787
-msgid "%d %B %Y, %H:%M"
-msgstr "%d %B %Y, %H:%M"
+#. Translators: the name references to a filename.  This message can appear when renaming a file.
+#: src/glib-utils.c:1177
+msgid "New name is void, please type a name."
+msgstr "Көрсетілген аты бос, басқасын көрсетіңіз."
 
-#: src/gtk-utils.c:235
+#. Translators: the %s references to a filename.  This message can appear when renaming a file.
+#: src/glib-utils.c:1187
+#, c-format
+msgid ""
+"Name “%s” is not valid because it contains at least one of the following "
+"characters: %s, please type other name."
+msgstr ""
+"\"%s\" аты қате, өйткені оның құрамында келесі таңбалардың кем дегенде "
+"біреуі бар: %s, басқа атын көрсетіңіз."
+
+#: src/gtk-utils.c:211
 msgid "C_ommand Line Output:"
 msgstr "Командалық жо_лдың шығысы:"
 
-#: src/gtk-utils.c:510
-msgid "Could not display help"
-msgstr "Көмекті көрсету мүмкін емес"
-
-#: src/gtk-utils.c:605
+#: src/gtk-utils.c:366
 msgid "Change password visibility"
 msgstr "Пароль көрінуін іске қосу/сөндіру"
 
@@ -1010,7 +1045,7 @@ msgstr "Қо_су"
 msgid "_Cancel"
 msgstr "Ба_с тарту"
 
-#: src/gtk-utils.h:31 src/ui/app-menubar.ui:41
+#: src/gtk-utils.h:31
 msgid "_Close"
 msgstr "Жа_бу"
 
@@ -1030,315 +1065,243 @@ msgstr "А_шу"
 msgid "_Save"
 msgstr "_Сақтау"
 
-#: src/ui/add-dialog-options.ui:19
-msgid "Add"
-msgstr "Қосу"
+#: src/ui/add-dialog-options.ui:7
+msgid "Load Options"
+msgstr "Жүктеу опциялары"
 
-#: src/ui/add-dialog-options.ui:42
+#: src/ui/add-dialog-options.ui:11
+msgid "Save Options"
+msgstr "Сақтау опциялары"
+
+#: src/ui/add-dialog-options.ui:15
+msgid "Reset Options"
+msgstr "Опцияларды тастау"
+
+#: src/ui/add-dialog-options.ui:38
 msgid "Include _files:"
 msgstr "Файлдар_ды қоса:"
 
-#: src/ui/add-dialog-options.ui:58
+#: src/ui/add-dialog-options.ui:50
 msgid "E_xclude files:"
 msgstr "Фа_йлдардан бөлек:"
 
-#: src/ui/add-dialog-options.ui:74
+#: src/ui/add-dialog-options.ui:62
 msgid "_Exclude folders:"
 msgstr "Бумалардан бөл_ек:"
 
-#: src/ui/add-dialog-options.ui:89 src/ui/add-dialog-options.ui:104
-#: src/ui/add-dialog-options.ui:118 src/ui/extract-dialog-options.ui:104
-msgid "example: *.o; *.bak"
-msgstr "мысалы: *.o; *.bak"
-
-#: src/ui/add-dialog-options.ui:153 src/ui/extract-dialog-options.ui:144
-msgid "Actions"
-msgstr "Әрекеттер"
-
-#: src/ui/add-dialog-options.ui:173
+#: src/ui/add-dialog-options.ui:110
 msgid "Add only if _newer"
 msgstr "Жаңалау _болса ғана қосу"
 
-#: src/ui/add-dialog-options.ui:190
+#: src/ui/add-dialog-options.ui:117
 msgid "_Follow symbolic links"
 msgstr "_Символдық сілтемелерден өту"
 
-#: src/ui/app-menubar.ui:4
-msgid "_File"
-msgstr "_Файл"
-
-#: src/ui/app-menubar.ui:8 src/ui/gears-menu.ui:8
-msgid "_New Archive…"
-msgstr "Жаң_а архив…"
-
-#: src/ui/app-menubar.ui:13 src/ui/gears-menu.ui:13
-msgid "_Open…"
-msgstr "_Ашу…"
-
-#: src/ui/app-menubar.ui:18
-msgid "_Extract Files…"
-msgstr "Файлдарды _тарқату…"
-
-#: src/ui/app-menubar.ui:25
-msgid "Save _As…"
-msgstr "Қал_айша сақтау…"
-
-#: src/ui/app-menubar.ui:30 src/ui/gears-menu.ui:27
-msgid "_Test Integrity"
-msgstr "Бү_тіндігін тексеру"
-
-#: src/ui/app-menubar.ui:34
-msgid "Properties"
-msgstr "Қасиеттері"
-
-#: src/ui/app-menubar.ui:47
-msgid "_Edit"
-msgstr "_Түзету"
-
-#: src/ui/app-menubar.ui:51
-msgid "Cu_t"
-msgstr "Қиы_п алу"
-
-#: src/ui/app-menubar.ui:56
-msgid "_Copy"
-msgstr "Кө_шіру"
-
-#: src/ui/app-menubar.ui:68
-msgid "_Add Files…"
-msgstr "Фа_йлдарды қосу…"
-
-#: src/ui/app-menubar.ui:72 src/ui/menus.ui:35 src/ui/menus.ui:71
-#: src/ui/menus.ui:107
-msgid "_Rename…"
-msgstr "Атын ауысты_ру…"
-
-#: src/ui/app-menubar.ui:77
-msgid "_Delete Files…"
-msgstr "Файлдарды ө_шіру…"
-
-#: src/ui/app-menubar.ui:84 src/ui/file-selector.ui:11
-msgid "_Select All"
-msgstr "Бар_лығын таңдау"
-
-#: src/ui/app-menubar.ui:89
-msgid "D_eselect All"
-msgstr "Ере_кшелеуді алып тастау"
-
-#: src/ui/app-menubar.ui:94
-msgid "_Find"
-msgstr "_Табу"
-
-#: src/ui/app-menubar.ui:101
-msgid "Set Pass_word…"
-msgstr "Паро_льді орнату…"
-
-#: src/ui/app-menubar.ui:106
-msgid "_View"
-msgstr "Тү_рі"
-
-#: src/ui/app-menubar.ui:110
-msgid "Sidebar"
-msgstr "Бүйір панелі"
-
-#: src/ui/app-menubar.ui:116 src/ui/gears-menu.ui:38
-msgid "View All _Files"
-msgstr "Барлық _файлдарды көрсету"
-
-#: src/ui/app-menubar.ui:122 src/ui/gears-menu.ui:43
-msgid "View as a F_older"
-msgstr "Бума тү_рінде қарау"
-
-#: src/ui/app-menubar.ui:130 src/ui/gears-menu.ui:59
-msgid "_Help"
-msgstr "_Көмек"
-
-#: src/ui/app-menubar.ui:133
-msgid "Contents"
-msgstr "Құрамасы"
-
-#: src/ui/app-menubar.ui:138
-msgid "Keyboard Shortcuts"
-msgstr "Пернетақта жарлықтары"
-
-#: src/ui/app-menubar.ui:143
-msgid "_About"
-msgstr "Осы тур_алы"
-
-#: src/ui/ask-password.ui:53 src/ui/new-archive-dialog.ui:160
+#: src/ui/ask-password.ui:29
 msgid "_Password:"
 msgstr "_Пароль:"
 
-#: src/ui/delete.ui:13 src/ui/extract-dialog-options.ui:41
+#: src/ui/delete.ui:12 src/ui/extract-dialog-options.ui:16
 msgid "_All files"
 msgstr "Б_арлық файлдар"
 
-#: src/ui/delete.ui:31 src/ui/extract-dialog-options.ui:59
+#: src/ui/delete.ui:20 src/ui/extract-dialog-options.ui:23
 msgid "_Selected files"
 msgstr "_Таңдалған файлдар"
 
-#: src/ui/delete.ui:54 src/ui/extract-dialog-options.ui:83
+#: src/ui/delete.ui:31 src/ui/extract-dialog-options.ui:34
 msgid "_Files:"
 msgstr "_Файлдар:"
 
-#: src/ui/delete.ui:74
-msgid "example: *.txt; *.doc"
-msgstr "мысалы: *.txt; *.doc"
-
-#: src/ui/extract-dialog-options.ui:165
+#: src/ui/extract-dialog-options.ui:58
 msgid "_Keep directory structure"
 msgstr "Бума құрылысын сақ_тау"
 
-#: src/ui/extract-dialog-options.ui:182
+#: src/ui/extract-dialog-options.ui:65
 msgid "Do not _overwrite newer files"
 msgstr "Жаңалау фа_йлдарды үстінен жазбау"
 
-#: src/ui/file-selector.ui:19
+#: src/ui/file-selector.ui:7
+msgid "_Select All"
+msgstr "Бар_лығын таңдау"
+
+#: src/ui/file-selector.ui:11
 msgid "Dese_lect All"
 msgstr "Ерекше_леуді барлығынан алып тастау"
 
-#: src/ui/file-selector.ui:33
+#: src/ui/file-selector.ui:17
 msgid "Show Hidden Files"
 msgstr "Жасырын файлдарды көрсету"
 
-#: src/ui/file-selector.ui:127 src/ui/file-selector.ui:128
-msgid "Go up one level"
-msgstr "Бір деңгейге жоғары өту"
+#: src/ui/gears-menu.ui:8
+msgid "_New Archive…"
+msgstr "Жаң_а архив…"
 
-#: src/ui/gears-menu.ui:19
+#: src/ui/gears-menu.ui:12
+msgid "_Open…"
+msgstr "_Ашу…"
+
+#: src/ui/gears-menu.ui:17
 msgid "_Save As…"
 msgstr "Қ_алайша сақтау…"
 
-#: src/ui/gears-menu.ui:23
+#: src/ui/gears-menu.ui:21
 msgid "Pass_word…"
 msgstr "Паро_ль…"
 
-#: src/ui/gears-menu.ui:31
+#: src/ui/gears-menu.ui:25
+msgid "_Test Integrity"
+msgstr "Бү_тіндігін тексеру"
+
+#: src/ui/gears-menu.ui:29
 msgid "_Properties"
 msgstr "Қас_иеттері"
 
-#: src/ui/gears-menu.ui:49
+#: src/ui/gears-menu.ui:35
+msgid "View All _Files"
+msgstr "Барлық _файлдарды көрсету"
+
+#: src/ui/gears-menu.ui:40
+msgid "View as a F_older"
+msgstr "Бума тү_рінде қарау"
+
+#: src/ui/gears-menu.ui:46
 msgid "Side_bar"
 msgstr "Бүйір панелі"
 
-#: src/ui/gears-menu.ui:55
+#: src/ui/gears-menu.ui:53
 msgid "_Keyboard Shortcuts"
 msgstr "П_ернетақта жарлықтары"
 
-#: src/ui/gears-menu.ui:64
-msgid "_About Archive Manager"
-msgstr "Архивтер басқарушысы _туралы"
+#: src/ui/gears-menu.ui:57
+msgid "_Help"
+msgstr "_Көмек"
 
-#: src/ui/help-overlay.ui:13
+#: src/ui/gears-menu.ui:61
+msgid "_About File Roller"
+msgstr "File Roller тур_алы"
+
+#: src/ui/help-overlay.ui:12
 msgctxt "shortcut window"
 msgid "General"
 msgstr "Жалпы"
 
-#: src/ui/help-overlay.ui:18
+#: src/ui/help-overlay.ui:16
 msgctxt "shortcut window"
 msgid "Show help"
 msgstr "Көмекті көрсету"
 
-#: src/ui/help-overlay.ui:24
+#: src/ui/help-overlay.ui:22
 msgctxt "shortcut window"
 msgid "Keyboard shortcuts"
 msgstr "Пернетақта жарлықтары"
 
-#: src/ui/help-overlay.ui:31
+#: src/ui/help-overlay.ui:28
 msgctxt "shortcut window"
 msgid "Close window"
 msgstr "Терезені жабу"
 
-#: src/ui/help-overlay.ui:38
+#: src/ui/help-overlay.ui:34
 msgctxt "shortcut window"
 msgid "Quit"
 msgstr "Шығу"
 
-#: src/ui/help-overlay.ui:47
+#: src/ui/help-overlay.ui:41
 msgctxt "shortcut window"
 msgid "Archive"
 msgstr "Архив"
 
-#: src/ui/help-overlay.ui:52
+#: src/ui/help-overlay.ui:45
 msgctxt "shortcut window"
 msgid "Create new archive"
 msgstr "Жаңа архивті жасау"
 
-#: src/ui/help-overlay.ui:59
+#: src/ui/help-overlay.ui:51
 msgctxt "shortcut window"
 msgid "Open an archive"
 msgstr "Архивті ашу"
 
-#: src/ui/help-overlay.ui:66
+#: src/ui/help-overlay.ui:57
 msgctxt "shortcut window"
-msgid "Extract an archive"
-msgstr "Архивті тарқату"
+msgid "Extract files from the archive"
+msgstr "Архивтен файлдарды тарқату"
 
-#: src/ui/help-overlay.ui:73
+#: src/ui/help-overlay.ui:63
+msgctxt "shortcut window"
+msgid "Add files to the archive"
+msgstr "Архивке файлдарды қосу"
+
+#: src/ui/help-overlay.ui:69
 msgctxt "shortcut window"
 msgid "Save with another name"
 msgstr "Басқа атаумен сақтау"
 
-#: src/ui/help-overlay.ui:80
+#: src/ui/help-overlay.ui:75
 msgctxt "shortcut window"
 msgid "View archive properties"
 msgstr "Архив баптауларын көрсету"
 
-#: src/ui/help-overlay.ui:87
+#: src/ui/help-overlay.ui:81
 msgctxt "shortcut window"
 msgid "Rename file or folder in an archive"
 msgstr "Архивте сақталған бумаларды қайта жасау"
 
-#: src/ui/help-overlay.ui:95
+#: src/ui/help-overlay.ui:88
 msgctxt "shortcut window"
 msgid "View"
 msgstr "Қарау"
 
-#: src/ui/help-overlay.ui:100
+#: src/ui/help-overlay.ui:92
 msgctxt "shortcut window"
 msgid "Display the tree view of the folders in the side pane"
 msgstr "Бүйір панелінде бумалардың ағаш тектес көрінісін көрсету"
 
-#: src/ui/help-overlay.ui:107
+#: src/ui/help-overlay.ui:98
 msgctxt "shortcut window"
 msgid "View the content of an archive as a list of files"
 msgstr "Архив мазмұнын файлдар тізімі ретінде қарау"
 
-#: src/ui/help-overlay.ui:114
+#: src/ui/help-overlay.ui:104
 msgctxt "shortcut window"
 msgid "View the content of an archive as a folder structure"
 msgstr "Архив мазмұнын бумалар құрылысы ретінде қарау"
 
-#: src/ui/help-overlay.ui:121
+#: src/ui/help-overlay.ui:110
 msgctxt "shortcut window"
 msgid "Refresh"
 msgstr "Жаңарту"
 
-#: src/ui/help-overlay.ui:129
+#: src/ui/help-overlay.ui:116
+msgctxt "shortcut window"
+msgid "Focus the location"
+msgstr "Орналасуға фокус орнату"
+
+#: src/ui/help-overlay.ui:123
 msgctxt "shortcut window"
 msgid "Common"
 msgstr "Жалпы"
 
-#: src/ui/help-overlay.ui:134
+#: src/ui/help-overlay.ui:127
 msgctxt "shortcut window"
 msgid "Find"
 msgstr "Іздеу"
 
-#: src/ui/help-overlay.ui:141
+#: src/ui/help-overlay.ui:133
 msgctxt "shortcut window"
 msgid "Select all"
 msgstr "Барлығын таңдау"
 
-#: src/ui/help-overlay.ui:148
+#: src/ui/help-overlay.ui:139
 msgctxt "shortcut window"
 msgid "Deselect all"
 msgstr "Таңдауды алып тастау"
 
-#: src/ui/help-overlay.ui:155
+#: src/ui/help-overlay.ui:145
 msgctxt "shortcut window"
 msgid "Delete files or folders from an archive"
 msgstr "Архивтен файлдар немесе бумаларды өшіру"
 
-#: src/ui/help-overlay.ui:162
+#: src/ui/help-overlay.ui:151
 msgctxt "shortcut window"
 msgid "Stop the operation"
 msgstr "Әрекетті тоқтату"
@@ -1347,98 +1310,233 @@ msgstr "Әрекетті тоқтату"
 msgid "_Open With…"
 msgstr "_Көмегімен ашу…"
 
-#: src/ui/menus.ui:17 src/ui/menus.ui:53 src/ui/menus.ui:89
+#: src/ui/menus.ui:15
+msgid "Open _Item Location"
+msgstr "Нә_рсе орналасуын ашу"
+
+#: src/ui/menus.ui:22 src/ui/menus.ui:58 src/ui/menus.ui:94
 msgid "_Extract…"
 msgstr "_Тарқату…"
 
-#: src/ui/menus.ui:23 src/ui/menus.ui:59 src/ui/menus.ui:95
+#: src/ui/menus.ui:28 src/ui/menus.ui:64 src/ui/menus.ui:100
 msgid "Cut"
 msgstr "Қиып алу"
 
-#: src/ui/menus.ui:27 src/ui/menus.ui:63 src/ui/menus.ui:99
+#: src/ui/menus.ui:32 src/ui/menus.ui:68 src/ui/menus.ui:104
 msgid "Copy"
 msgstr "Көшіру"
 
-#: src/ui/menus.ui:31 src/ui/menus.ui:67 src/ui/menus.ui:103
+#: src/ui/menus.ui:36 src/ui/menus.ui:72 src/ui/menus.ui:108
 msgid "Paste"
 msgstr "Кірістіру"
 
-#: src/ui/menus.ui:39 src/ui/menus.ui:75 src/ui/menus.ui:111
-msgid "Delete"
-msgstr "Өшіру"
+#: src/ui/menus.ui:40 src/ui/menus.ui:76 src/ui/menus.ui:112
+msgid "_Rename…"
+msgstr "Атын ауысты_ру…"
 
-#: src/ui/new-archive-dialog.ui:27
-msgid "_Filename:"
-msgstr "_Файл аты:"
+#: src/ui/new-archive-dialog.ui:15
+msgid "File"
+msgstr "Файл"
 
-#: src/ui/new-archive-dialog.ui:110
+#: src/ui/new-archive-dialog.ui:26
+msgid "Extension"
+msgstr "Кеңейтуі"
+
+#: src/ui/new-archive-dialog.ui:35 src/ui/properties.ui:46
 msgid "Location"
 msgstr "Орналасуы"
 
-#: src/ui/new-archive-dialog.ui:194
-msgid "_Encrypt the file list too"
-msgstr "_Файл тізімін қоса шифрлеу"
+#: src/ui/new-archive-dialog.ui:54
+msgid "Encrypt"
+msgstr "Шифрлеу"
 
-#. this is part of a sentence, for example "split into volumes of 10.0 MB", where MB stands for megabyte.
-#: src/ui/new-archive-dialog.ui:216
-msgid "Split into _volumes of"
-msgstr "Көле_мдері келесі бөліктерге бөлу"
+#: src/ui/new-archive-dialog.ui:55
+msgid "Ask a password to extract the files"
+msgstr "Файлдар тарқату үшін парольді сұрау"
 
-#: src/ui/new-archive-dialog.ui:237
-msgid "10,0"
-msgstr "10,0"
+#: src/ui/new-archive-dialog.ui:63
+msgid "Encrypt File List"
+msgstr "Файлдар тізімін шифрлеу"
 
-#. MB means megabytes
-#: src/ui/new-archive-dialog.ui:254
+#: src/ui/new-archive-dialog.ui:64
+msgid "Ask the password to see the file list"
+msgstr "Файлдар тізімін қарау үшін парольді сұрау"
+
+#: src/ui/new-archive-dialog.ui:84
+msgid "Split in Volumes"
+msgstr "Бөліктерге бөлу"
+
+#: src/ui/new-archive-dialog.ui:85
+msgid "Split the archive in smaller files"
+msgstr "Архивті кішірек файлдарға бөлу"
+
+#. File size
+#: src/ui/new-archive-dialog.ui:88
+msgid "Size"
+msgstr "Өлшемі"
+
+#. Short for Megabytes
+#: src/ui/new-archive-dialog.ui:106
 msgid "MB"
 msgstr "МБ"
 
-#: src/ui/new-archive-dialog.ui:277
-msgid "_Other Options"
-msgstr "Басқа _опциялар"
-
-#: src/ui/password.ui:51
+#: src/ui/password.ui:30
 msgid "_Encrypt the file list"
 msgstr "_Файл тізімін шифрлеу"
 
-#: src/ui/properties.ui:15
-msgctxt "File"
-msgid "Name:"
-msgstr "Аты:"
+#: src/ui/properties.ui:92
+msgid "Last Modified"
+msgstr "Соңғы өзгертілген"
 
-#. after the colon there is a folder name.
-#: src/ui/properties.ui:45
-msgid "Location:"
-msgstr "Орналасуы:"
+#: src/ui/properties.ui:120
+msgid "Type"
+msgstr "Түрі"
 
-#. after the colon there is a file type.
-#: src/ui/properties.ui:74
-msgid "Type:"
-msgstr "Түрі:"
+#: src/ui/properties.ui:152
+msgid "Compressed Size"
+msgstr "Сығылған өлшемі"
 
-#: src/ui/properties.ui:103
-msgid "Last modified:"
-msgstr "Соңғы өзгертілген:"
+#: src/ui/properties.ui:180
+msgid "Uncompressed Size"
+msgstr "Сығылмаған өлшемі"
 
-#: src/ui/properties.ui:131
-msgid "Archive size:"
-msgstr "Архив көлемі:"
+#: src/ui/properties.ui:208
+msgid "Compression Ratio"
+msgstr "Сығу деңгейі"
 
-#: src/ui/properties.ui:159
-msgid "Content size:"
-msgstr "Құрама көлемі:"
+#: src/ui/properties.ui:236
+msgctxt "properties dialog"
+msgid "Number of Files"
+msgstr "Файлдар саны"
 
-#: src/ui/properties.ui:186
-msgid "Compression ratio:"
-msgstr "Сығу деңгейі:"
-
-#: src/ui/properties.ui:213
-msgid "Number of files:"
-msgstr "Файлдар саны:"
-
-#: src/ui/update.ui:48
+#: src/ui/update.ui:33
 msgid "S_elect the files you want to update:"
 msgstr "Жаңа_ртуға тиісті файлдарды ерекшелеңіз:"
+
+#~ msgctxt "Window title"
+#~ msgid "Add Files"
+#~ msgstr "Файлдарды қосу"
+
+#~ msgctxt "Window title"
+#~ msgid "Load Options"
+#~ msgstr "Жүктеу опциялары"
+
+#, c-format
+#~ msgid "%s Properties"
+#~ msgstr "%s қасиеттері"
+
+#~ msgid "Update Files"
+#~ msgstr "Файлдарды жаңарту"
+
+#~ msgctxt "Window title"
+#~ msgid "Extract archive"
+#~ msgstr "Архивті тарқату"
+
+#, c-format
+#~ msgid "Could not display the folder “%s”"
+#~ msgstr "\"%s\" бумасын көрсету мүмкін емес"
+
+#~ msgctxt "Action"
+#~ msgid "_Extract"
+#~ msgstr "_Тарқату"
+
+#~ msgid "Find files by name"
+#~ msgstr "Файлдарды аттары бойынша табу"
+
+#~ msgid "Go to the home location"
+#~ msgstr "Үй бумасына өту"
+
+#~ msgid "Could not display help"
+#~ msgstr "Көмекті көрсету мүмкін емес"
+
+#~ msgid "example: *.o; *.bak"
+#~ msgstr "мысалы: *.o; *.bak"
+
+#~ msgid "Actions"
+#~ msgstr "Әрекеттер"
+
+#~ msgid "Save _As…"
+#~ msgstr "Қал_айша сақтау…"
+
+#~ msgid "_Edit"
+#~ msgstr "_Түзету"
+
+#~ msgid "Cu_t"
+#~ msgstr "Қиы_п алу"
+
+#~ msgid "_Copy"
+#~ msgstr "Кө_шіру"
+
+#~ msgid "_Add Files…"
+#~ msgstr "Фа_йлдарды қосу…"
+
+#~ msgid "_Delete Files…"
+#~ msgstr "Файлдарды ө_шіру…"
+
+#~ msgid "D_eselect All"
+#~ msgstr "Ере_кшелеуді алып тастау"
+
+#~ msgid "_Find"
+#~ msgstr "_Табу"
+
+#~ msgid "Set Pass_word…"
+#~ msgstr "Паро_льді орнату…"
+
+#~ msgid "_View"
+#~ msgstr "Тү_рі"
+
+#~ msgid "Sidebar"
+#~ msgstr "Бүйір панелі"
+
+#~ msgid "Contents"
+#~ msgstr "Құрамасы"
+
+#~ msgid "Keyboard Shortcuts"
+#~ msgstr "Пернетақта жарлықтары"
+
+#~ msgid "_About"
+#~ msgstr "Осы тур_алы"
+
+#~ msgid "example: *.txt; *.doc"
+#~ msgstr "мысалы: *.txt; *.doc"
+
+#~ msgctxt "Action"
+#~ msgid "Extract"
+#~ msgstr "Тарқату"
+
+#~ msgid "Go up one level"
+#~ msgstr "Бір деңгейге жоғары өту"
+
+#~ msgid "_About Archive Manager"
+#~ msgstr "Архивтер басқарушысы _туралы"
+
+#~ msgctxt "shortcut window"
+#~ msgid "Extract an archive"
+#~ msgstr "Архивті тарқату"
+
+#~ msgid "_Filename:"
+#~ msgstr "_Файл аты:"
+
+#~ msgid "_Encrypt the file list too"
+#~ msgstr "_Файл тізімін қоса шифрлеу"
+
+#~ msgid "10,0"
+#~ msgstr "10,0"
+
+#~ msgid "_Other Options"
+#~ msgstr "Басқа _опциялар"
+
+#~ msgid "Location:"
+#~ msgstr "Орналасуы:"
+
+#~ msgid "Type:"
+#~ msgstr "Түрі:"
+
+#~ msgid "Archive size:"
+#~ msgstr "Архив көлемі:"
+
+#~ msgid "Content size:"
+#~ msgstr "Құрама көлемі:"
 
 #~| msgid "Archive Manager"
 #~ msgid "org.gnome.ArchiveManager"
@@ -1456,9 +1554,6 @@ msgstr "Жаңа_ртуға тиісті файлдарды ерекшелеңі
 
 #~ msgid "Create a compressed archive with the selected objects"
 #~ msgstr "Таңдалған объектілерден сығылған архив жасау"
-
-#~ msgid "Password"
-#~ msgstr "пароль"
 
 #~ msgid "File is not a valid .desktop file"
 #~ msgstr "Файл дұрыс .desktop файлы емес"
@@ -1552,9 +1647,6 @@ msgstr "Жаңа_ртуға тиісті файлдарды ерекшелеңі
 #~ msgid "Information about the program"
 #~ msgstr "Бағдарлама туралы ақпарат"
 
-#~ msgid "Add files to the archive"
-#~ msgstr "Архивке файлдарды қосу"
-
 #~ msgid "Close the current archive"
 #~ msgstr "Ағымдағы архивті жабу"
 
@@ -1563,9 +1655,6 @@ msgstr "Жаңа_ртуға тиісті файлдарды ерекшелеңі
 
 #~ msgid "Copy the selection"
 #~ msgstr "Ерекшелеуді көшіру"
-
-#~ msgid "Cut the selection"
-#~ msgstr "Ерекшелеуді қиып алу"
 
 #~ msgid "Paste the clipboard"
 #~ msgstr "Алмасу буферінен кірістіру"
@@ -1578,9 +1667,6 @@ msgstr "Жаңа_ртуға тиісті файлдарды ерекшелеңі
 
 #~ msgid "Deselect all files"
 #~ msgstr "Ерекшелеуді алып тастау"
-
-#~ msgid "Extract files from the archive"
-#~ msgstr "Файлдарды архивтен тарқату"
 
 #~ msgid "New…"
 #~ msgstr "Жаңа..."
@@ -1688,9 +1774,6 @@ msgstr "Жаңа_ртуға тиісті файлдарды ерекшелеңі
 #~ msgid "Over_write existing files"
 #~ msgstr "Файлдар бар болса, үсті_нен жазу"
 
-#~ msgid "Do not e_xtract older files"
-#~ msgstr "Ескі фа_йлдарды тарқатпау"
-
 #~ msgctxt "File"
 #~ msgid "New"
 #~ msgstr "Жаңа"
@@ -1704,9 +1787,6 @@ msgstr "Жаңа_ртуға тиісті файлдарды ерекшелеңі
 #~ msgid "All Supported Files"
 #~ msgstr "Барлық қолдауы бар файлдар"
 
-#~ msgid "By Extension"
-#~ msgstr "Кеңейтуі бойынша"
-
 #~ msgid "File Format"
 #~ msgstr "Файл пішімі"
 
@@ -1714,8 +1794,8 @@ msgstr "Жаңа_ртуға тиісті файлдарды ерекшелеңі
 #~ msgstr "Кеңейту(лер)"
 
 #~ msgid ""
-#~ "The program was not able to find out the file format you want to use for `"
-#~ "%s'. Please make sure to use a known extension for that file or manually "
+#~ "The program was not able to find out the file format you want to use for "
+#~ "`%s'. Please make sure to use a known extension for that file or manually "
 #~ "choose a file format from the list below."
 #~ msgstr ""
 #~ "Бағдарлама `%s' үшін қолданғыңыз келетін файл пішімін таба алмады. Бұл "
@@ -1854,9 +1934,6 @@ msgstr "Жаңа_ртуға тиісті файлдарды ерекшелеңі
 
 #~ msgid "Sort file list by modification time"
 #~ msgstr "Файлдар тізімін түзету уақыты бойынша сұрыптау"
-
-#~ msgid "by _Location"
-#~ msgstr "Орна_ласуы бойынша"
 
 #~ msgid "Sort file list by location"
 #~ msgstr "Файлдар тізімін орналасуы бойынша сұрыптау"

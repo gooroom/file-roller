@@ -44,6 +44,7 @@ struct _FrCommandRar
 	gboolean   rar4_odd_line;
 	gboolean   rar5;
 	gboolean   rar5_30;
+	int        name_column_start;
 	FrFileData *fdata;
 };
 
@@ -194,27 +195,54 @@ attribute_field_with_space (char *line)
 }
 
 
-static void
+static gboolean
 parse_name_field (char         *line,
+		  int           line_len,
 		  FrCommandRar *rar_comm)
 {
-	char     *name_field;
 	FrFileData *fdata;
+	char       *name_field;
 
+	fr_file_data_free (rar_comm->fdata);
 	rar_comm->fdata = fdata = fr_file_data_new ();
 
 	/* read file name. */
 
 	fdata->encrypted = (line[0] == '*') ? TRUE : FALSE;
 
-	if (rar_comm->rar5)
-		/* rar-5 output adds trailing spaces to short file names :( */
-		name_field = g_strchomp (g_strdup (_g_str_get_last_field (line, attribute_field_with_space (line) ? 9 : 8)));
-	else
+	name_field = NULL;
+	if (rar_comm->rar5) {
+		const char *field = NULL;
+		if ((rar_comm->name_column_start > 0) && (rar_comm->name_column_start < line_len)) {
+			field = line + rar_comm->name_column_start;
+			// If the file size has 10 digits or more the name is
+			// shifted to the right, in this case the checksum could
+			// end after name_column_start.
+			if ((*field != ' ') && (*(field - 1) != ' ')) {
+				// Skip the checksum.
+				field = strchr (field, ' ');
+			}
+		}
+		if (field == NULL) {
+			int field_idx = attribute_field_with_space (line) ? 9 : 8;
+			const char *field = _g_str_get_last_field (line, field_idx);
+			if (field == NULL) {
+				// Sometimes the checksum column is empty (seen for directories).
+				field_idx--;
+				field = _g_str_get_last_field (line, field_idx);
+			}
+		}
+		if (field != NULL) {
+			// rar-5 output adds trailing spaces to short file names :(
+			name_field = g_strstrip (g_strdup (field));
+		}
+	}
+	else {
 		name_field = g_strdup (line + 1);
+	}
 
 	if (name_field == NULL)
-		return;
+		return FALSE;
 
 	if (*name_field == '/') {
 		fdata->full_path = g_strdup (name_field);
@@ -229,6 +257,8 @@ parse_name_field (char         *line,
 	fdata->path = _g_path_remove_level (fdata->full_path);
 
 	g_free (name_field);
+
+	return TRUE;
 }
 
 static gboolean
@@ -250,8 +280,10 @@ process_line (char     *line,
 	FrCommand     *comm = FR_COMMAND (data);
 	FrCommandRar  *rar_comm = FR_COMMAND_RAR (comm);
 	char         **fields;
+	int            line_len;
 
 	g_return_if_fail (line != NULL);
+	line_len = strlen (line);
 
 	if (! rar_comm->list_started) {
 		if ((strncmp (line, "RAR ", 4) == 0) || (strncmp (line, "UNRAR ", 6) == 0)) {
@@ -271,8 +303,16 @@ process_line (char     *line,
 			if (! rar_comm->rar5)
 			    rar_comm->rar4_odd_line = TRUE;
 		}
-		else if (strncmp (line, "Volume ", 7) == 0)
+		else if (strncmp (line, "Volume ", 7) == 0) {
 			FR_ARCHIVE (comm)->multi_volume = TRUE;
+		}
+		else if (rar_comm->rar5 && (strncmp (line, " Attributes", 11) == 0)) {
+			// This is the header line, find where the name column starts.
+			const char *name_field = strstr (line, "Name");
+			if (name_field != NULL) {
+				rar_comm->name_column_start = name_field - line;
+			}
+		}
 		return;
 	}
 
@@ -281,8 +321,10 @@ process_line (char     *line,
 		return;
 	}
 
-	if (rar_comm->rar4_odd_line || rar_comm->rar5)
-		parse_name_field (line, rar_comm);
+	if (rar_comm->rar4_odd_line || rar_comm->rar5) {
+		if (!parse_name_field (line, line_len, rar_comm))
+			return;
+	}
 
 	if (! rar_comm->rar4_odd_line) {
 		FrFileData *fdata;
@@ -315,7 +357,8 @@ process_line (char     *line,
 			fr_file_data_free (rar_comm->fdata);
 			rar_comm->fdata = NULL;
 			rar_comm->rar4_odd_line = TRUE;
-			parse_name_field (line, rar_comm);
+			if (!parse_name_field (line, line_len, rar_comm))
+				return;
 		}
 		else {
 			if ((strcmp (ratio_field, "<->") == 0)
@@ -386,6 +429,7 @@ list__begin (gpointer data)
 	FrCommandRar *comm = data;
 
 	comm->list_started = FALSE;
+	comm->name_column_start = -1;
 }
 
 
@@ -737,26 +781,44 @@ fr_command_rar_handle_error (FrCommand *comm,
 		return;
 	}
 
+	gboolean checksum_error = FALSE;
+	gboolean cannot_find_volume = FALSE;
+	char *volume_filename = NULL;
+
 	for (scan = g_list_last (comm->process->err.raw); scan; scan = scan->prev) {
-		char *line = scan->data;
+		const char *line = scan->data;
 
 		if (strncmp (line, "Unexpected end of archive", 25) == 0) {
 			/* FIXME: handle this type of errors at a higher level when the freeze is over. */
 		}
 
-		if (strncmp (line, "Cannot find volume", 18) == 0) {
-			char *volume_filename = g_path_get_basename (line + strlen ("Cannot find volume "));
-			fr_error_take_gerror (error, g_error_new (FR_ERROR, FR_ERROR_MISSING_VOLUME, _("Could not find the volume: %s"), volume_filename));
-
-			g_free (volume_filename);
+		if (strncmp (line, "Checksum error in the encrypted file", 36) == 0) {
+			checksum_error = TRUE;
 			break;
 		}
+
+		if (strncmp (line, "Cannot find volume", 18) == 0) {
+			if (!cannot_find_volume) {
+				volume_filename = g_path_get_basename (line + strlen ("Cannot find volume "));
+				cannot_find_volume = TRUE;
+			}
+		}
+	}
+
+	// Sometimes rar writes both errors, give priority to the checksum error.
+	if (checksum_error) {
+		fr_error_take_gerror (error, g_error_new_literal (FR_ERROR, FR_ERROR_ASK_PASSWORD, ""));
+	}
+	else if (cannot_find_volume) {
+		fr_error_take_gerror (error, g_error_new (FR_ERROR, FR_ERROR_MISSING_VOLUME, _("Could not find the volume: %s"), volume_filename));
+		g_free (volume_filename);
 	}
 }
 
 
 const char *rar_mime_type[] = { "application/x-cbr",
 				"application/x-rar",
+				"application/vnd.rar",
 				NULL };
 
 
@@ -801,6 +863,9 @@ fr_command_rar_finalize (GObject *object)
 {
 	g_return_if_fail (object != NULL);
 	g_return_if_fail (FR_IS_COMMAND_RAR (object));
+
+	FrCommandRar *rar_comm = FR_COMMAND_RAR (object);
+	fr_file_data_free (rar_comm->fdata);
 
 	if (G_OBJECT_CLASS (fr_command_rar_parent_class)->finalize)
 		G_OBJECT_CLASS (fr_command_rar_parent_class)->finalize (object);
@@ -850,4 +915,6 @@ fr_command_rar_init (FrCommandRar *self)
 	base->propPassword                 = TRUE;
 	base->propTest                     = TRUE;
 	base->propListFromFile             = TRUE;
+
+	self->fdata = NULL;
 }

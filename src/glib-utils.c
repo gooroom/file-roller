@@ -79,6 +79,15 @@ _g_object_list_unref (GList *list)
 	g_list_free_full (list, (GDestroyNotify) g_object_unref);
 }
 
+
+void
+_g_object_unref_on_weak_notify (gpointer  data,
+				GObject  *where_the_object_was)
+{
+	g_object_unref (data);
+}
+
+
 /* enum */
 
 
@@ -1041,11 +1050,11 @@ _g_filename_get_extension (const char *filename)
 	p = len - 1;
 	while ((p >= 0) && (ptr[p] != '.'))
 		p--;
-	if (p < 0)
+	if ((p < 0) || (ptr[p] != '.'))
 		return NULL;
 
 	ext = filename + p;
-	if (ext - 4 > filename) {
+	if (ext - 4 >= filename) {
 		const char *test = ext - 4;
 		/* .tar.rz cannot be uncompressed in one step */
 		if ((strncmp (test, ".tar", 4) == 0) && (strncmp (ext, ".rz", 2) != 0))
@@ -1126,7 +1135,7 @@ _g_mime_type_get_from_content (char  *buffer,
 		{ 0,  2, "\037\213",                             "application/x-gzip"          },
 		{ 0,  4, "LZIP",                                 "application/x-lzip"          },
 		{ 0,  9, "\x89\x4c\x5a\x4f\x00\x0d\x0a\x1a\x0a", "application/x-lzop",         },
-		{ 0,  4, "Rar!",                                 "application/x-rar"           },
+		{ 0,  4, "Rar!",                                 "application/vnd.rar"         },
 		{ 0,  4, "RZIP",                                 "application/x-rzip"          },
 		{ 0,  6, "\3757zXZ\000",                         "application/x-xz"            },
 		{ 20, 4, "\xdc\xa7\xc4\xfd",                     "application/x-zoo",          },
@@ -1146,6 +1155,42 @@ _g_mime_type_get_from_content (char  *buffer,
 	}
 
 	return NULL;
+}
+
+
+#define BAD_CHARS "/\\*"
+
+
+gboolean
+_g_basename_is_valid (const char          *new_name,
+		      const char          *old_name,
+		      char               **reason)
+{
+	char     *utf8_new_name;
+	gboolean  retval = TRUE;
+
+	new_name = _g_str_eat_spaces (new_name);
+	utf8_new_name = g_filename_display_name (new_name);
+
+	if (*new_name == '\0') {
+		/* Translators: the name references to a filename.  This message can appear when renaming a file. */
+		*reason = g_strdup (_("New name is void, please type a name."));
+		retval = FALSE;
+	}
+	else if ((old_name != NULL) && (strcmp (new_name, old_name) == 0)) {
+		/* Translators: the name references to a filename.  This message can appear when renaming a file. */
+		*reason = g_strdup (_("New name is the same as old one, please type other name."));
+		retval = FALSE;
+	}
+	else if (_g_strchrs (new_name, BAD_CHARS)) {
+		/* Translators: the %s references to a filename.  This message can appear when renaming a file. */
+		*reason = g_strdup_printf (_("Name “%s” is not valid because it contains at least one of the following characters: %s, please type other name."), utf8_new_name, BAD_CHARS);
+		retval = FALSE;
+	}
+
+	g_free (utf8_new_name);
+
+	return retval;
 }
 
 
@@ -1492,6 +1537,5 @@ debug (const char *file,
 	g_fprintf (stderr, "[FR] %s:%d (%s):\n\t%s\n", file, line, function, str);
 
 	g_free (str);
-#else /* ! DEBUG */
 #endif
 }
