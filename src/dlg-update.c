@@ -24,6 +24,7 @@
 #include <gtk/gtk.h>
 #include "dlg-update.h"
 #include "file-utils.h"
+#include "gio-utils.h"
 #include "glib-utils.h"
 #include "gtk-utils.h"
 #include "fr-init.h"
@@ -107,9 +108,9 @@ execute_update (DialogData *data)
 
 		n_files = g_list_length (data->file_list);
 		if (n_files == 1)
-			gtk_widget_destroy (data->update_file_dialog);
+			gtk_window_destroy (GTK_WINDOW (data->update_file_dialog));
 		else
-			gtk_widget_destroy (data->update_files_dialog);
+			gtk_window_destroy (GTK_WINDOW (data->update_files_dialog));
 	}
 	if (selection != NULL)
 		g_list_free (selection);
@@ -167,7 +168,7 @@ update_file_list (DialogData *data)
 		/* primary text */
 
 		file_name = _g_file_get_display_basename (file->extracted_file);
-		archive_name = _g_file_get_display_basename (fr_window_get_archive_file (data->window));
+		archive_name = _g_file_get_display_name (fr_window_get_archive_file (data->window));
 		label = g_markup_printf_escaped (_("Update the file “%s” in the archive “%s”?"), file_name, archive_name);
 		markup = g_strdup_printf ("<big><b>%s</b></big>", label);
 		/*gtk_label_set_markup (GTK_LABEL (data->update_file_primary_text_label), markup);*/
@@ -195,7 +196,7 @@ update_file_list (DialogData *data)
 
 		/* primary text */
 
-		archive_name = _g_file_get_display_basename (fr_window_get_archive_file (data->window));
+		archive_name = _g_file_get_display_name (fr_window_get_archive_file (data->window));
 		label = g_markup_printf_escaped (_("Update the files in the archive “%s”?"), archive_name);
 		markup = g_strdup_printf ("<big><b>%s</b></big>", label);
 		gtk_label_set_markup (GTK_LABEL (data->update_files_primary_text_label), markup);
@@ -218,11 +219,11 @@ update_file_list (DialogData *data)
 
 	if (n_files == 1) {
 		/*gtk_window_set_modal (GTK_WINDOW (data->update_file_dialog), TRUE);*/
-		gtk_widget_show (data->update_file_dialog);
+		gtk_window_present (GTK_WINDOW (data->update_file_dialog));
 	}
 	else if (n_files > 1) {
 		/*gtk_window_set_modal (GTK_WINDOW (data->update_files_dialog), TRUE);*/
-		gtk_widget_show (data->update_files_dialog);
+		gtk_window_present (GTK_WINDOW (data->update_files_dialog));
 	}
 }
 
@@ -276,7 +277,7 @@ update_dialog_response (GtkDialog   *dialog,
 	switch (response_id) {
 	case GTK_RESPONSE_CANCEL:
 	case GTK_RESPONSE_DELETE_EVENT:
-		gtk_widget_destroy (GTK_WIDGET (dialog));
+		gtk_window_destroy (GTK_WINDOW (dialog));
 		break;
 
 	case DIALOG_RESPONSE_UPDATE:
@@ -315,13 +316,14 @@ dlg_update (FrWindow *window)
 							    NULL);
 
 	data->update_files_dialog = g_object_new (GTK_TYPE_DIALOG,
-						  "title", _("Update Files"),
+						  "title", C_("Window title", "Update"),
 						  "transient-for", GTK_WINDOW (window),
 						  "use-header-bar", _gtk_settings_get_dialogs_use_header (),
 						  NULL);
+	gtk_window_set_default_size (GTK_WINDOW (data->update_files_dialog), 700, 500);
 	content = _gtk_builder_get_widget (data->builder, "update_files_dialog_content");
 	gtk_widget_set_vexpand (content, TRUE);
-	gtk_container_add (GTK_CONTAINER (gtk_dialog_get_content_area (GTK_DIALOG (data->update_files_dialog))), content);
+	gtk_box_append (GTK_BOX (gtk_dialog_get_content_area (GTK_DIALOG (data->update_files_dialog))), content);
 
 	gtk_dialog_add_button (GTK_DIALOG (data->update_files_dialog ), _GTK_LABEL_CANCEL, GTK_RESPONSE_CANCEL);
 	gtk_dialog_add_button (GTK_DIALOG (data->update_files_dialog ), _("_Update"), DIALOG_RESPONSE_UPDATE);

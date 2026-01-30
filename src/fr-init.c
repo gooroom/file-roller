@@ -71,6 +71,8 @@ FrMimeTypeDescription mime_type_desc[] = {
 	{ "application/x-arj",                     ".arj",      0 },
 	{ "application/x-brotli",                  ".br",       0 },
 	{ "application/x-brotli-compressed-tar",   ".tar.br",   0 },
+	{ "application/x-bzip3",                   ".bz3",      0 },
+	{ "application/x-bzip3-compressed-tar",    ".tar.bz3",  0 },
 	{ "application/x-bzip",                    ".bz2",      0 },
 	{ "application/x-bzip-compressed-tar",     ".tar.bz2",  0 },
 	{ "application/x-bzip1",                   ".bz",       0 },
@@ -87,6 +89,7 @@ FrMimeTypeDescription mime_type_desc[] = {
 	{ "application/x-debian-package",          ".deb",      0 },
 	{ "application/vnd.debian.binary-package", ".deb",      0 },
 	{ "application/x-apple-diskimage",         ".dmg",      0 },
+	{ "application/vnd.rar",                   ".rar",      0 },
 	{ "application/vnd.snap",                  ".snap",     0 },
 	{ "application/vnd.squashfs",              ".sqsh",     0 },
 	{ "application/x-ear",                     ".ear",      0 },
@@ -134,6 +137,7 @@ FrExtensionType file_ext_type[] = {
 	{ ".br", "application/x-brotli" },
 	{ ".bz", "application/x-bzip" },
 	{ ".bz2", "application/x-bzip" },
+	{ ".bz3", "application/x-bzip3" },
 	{ ".cab", "application/vnd.ms-cab-compressed" },
 	{ ".cbr", "application/x-cbr" },
 	{ ".cbz", "application/x-cbz" },
@@ -155,7 +159,7 @@ FrExtensionType file_ext_type[] = {
 	{ ".lz4", "application/x-lz4" },
 	{ ".lzma", "application/x-lzma" },
 	{ ".lzo", "application/x-lzop" },
-	{ ".rar", "application/x-rar" },
+	{ ".rar", "application/vnd.rar" },
 	{ ".rpm", "application/x-rpm" },
 	{ ".rz", "application/x-rzip" },
 	{ ".sit", "application/x-stuffit" },
@@ -166,6 +170,7 @@ FrExtensionType file_ext_type[] = {
 	{ ".tar.br", "application/x-brotli-compressed-tar" },
 	{ ".tar.bz", "application/x-bzip-compressed-tar" },
 	{ ".tar.bz2", "application/x-bzip-compressed-tar" },
+	{ ".tar.bz3", "application/x-bzip3-compressed-tar" },
 	{ ".tar.gz", "application/x-compressed-tar" },
 	{ ".tar.lrz", "application/x-lrzip-compressed-tar" },
 	{ ".tar.lz", "application/x-lzip-compressed-tar" },
@@ -180,6 +185,7 @@ FrExtensionType file_ext_type[] = {
 	{ ".taz", "application/x-tarz" },
 	{ ".tbz", "application/x-bzip-compressed-tar" },
 	{ ".tbz2", "application/x-bzip-compressed-tar" },
+	{ ".tbz3", "application/x-bzip3-compressed-tar" },
 	{ ".tgz", "application/x-compressed-tar" },
 	{ ".txz", "application/x-xz-compressed-tar" },
 	{ ".tlz", "application/x-lzip-compressed-tar" },
@@ -605,15 +611,7 @@ fr_initialize_data (void)
 	if (initialized)
 		return;
 	initialized = TRUE;
-
-	ProgramsCache = g_hash_table_new_full (g_str_hash,
-					       g_str_equal,
-					       g_free,
-					       NULL);
-
-	gtk_icon_theme_append_search_path (gtk_icon_theme_get_default (),
-					   PRIVDATADIR G_DIR_SEPARATOR_S "icons");
-
+	ProgramsCache = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
 	register_archives ();
 	compute_supported_archive_types ();
 }

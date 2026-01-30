@@ -140,6 +140,14 @@ fr_window_activate_extract_files (GSimpleAction *action,
 	dlg_extract (NULL, FR_WINDOW (user_data));
 }
 
+void
+fr_window_activate_extract_all_by_default (GSimpleAction *action,
+					   GVariant      *parameter,
+					   gpointer       user_data)
+{
+	dlg_extract_all_by_default (NULL, FR_WINDOW (user_data));
+}
+
 
 void
 fr_window_activate_find (GSimpleAction *action,
@@ -179,6 +187,14 @@ fr_window_activate_go_home (GSimpleAction *action,
 	fr_window_go_to_location (FR_WINDOW (user_data), "/", FALSE);
 }
 
+
+void
+fr_window_activate_go_up_one_level (GSimpleAction *action,
+				    GVariant      *parameter,
+				    gpointer       user_data)
+{
+	fr_window_go_up_one_level (FR_WINDOW (user_data));
+}
 
 void
 fr_window_activate_open_folder (GSimpleAction *action,
@@ -260,7 +276,7 @@ window_archive_loaded_cb (FrWindow  *window,
 {
 	if (success) {
 		g_signal_handlers_disconnect_by_data (window, file_sel);
-		gtk_widget_destroy (file_sel);
+		gtk_window_destroy (GTK_WINDOW (file_sel));
 	}
 	else {
 		FrWindow *original_window =  g_object_get_data (G_OBJECT (file_sel), "fr_window");
@@ -279,7 +295,7 @@ open_file_response_cb (GtkDialog *dialog,
 	GFile    *file;
 
 	if ((response == GTK_RESPONSE_CANCEL) || (response == GTK_RESPONSE_DELETE_EVENT)) {
-		gtk_widget_destroy (file_sel);
+		gtk_window_destroy (GTK_WINDOW (file_sel));
 		return;
 	}
 
@@ -318,8 +334,7 @@ fr_window_activate_open (GSimpleAction *action,
 						_GTK_LABEL_OPEN, GTK_RESPONSE_OK,
 						NULL);
 	gtk_dialog_set_default_response (GTK_DIALOG (file_sel), GTK_RESPONSE_OK);
-	gtk_file_chooser_set_local_only (GTK_FILE_CHOOSER (file_sel), FALSE);
-	gtk_file_chooser_set_current_folder_file (GTK_FILE_CHOOSER (file_sel), fr_window_get_open_default_dir (window), NULL);
+	gtk_file_chooser_set_current_folder (GTK_FILE_CHOOSER (file_sel), fr_window_get_open_default_dir (window), NULL);
 	_gtk_dialog_add_to_window_group (GTK_DIALOG (file_sel));
 	gtk_window_set_modal (GTK_WINDOW (file_sel), TRUE);
 
@@ -344,7 +359,7 @@ fr_window_activate_open (GSimpleAction *action,
 			  G_CALLBACK (open_file_response_cb),
 			  file_sel);
 
-	gtk_widget_show (file_sel);
+	gtk_window_present (GTK_WINDOW (file_sel));
 }
 
 
@@ -484,4 +499,13 @@ fr_window_activate_view_sidebar (GSimpleAction *action,
 	g_settings_set_boolean (settings, PREF_UI_VIEW_SIDEBAR, g_variant_get_boolean (state));
 
 	g_object_unref (settings);
+}
+
+
+void
+fr_window_activate_focus_location (GSimpleAction *action,
+				   GVariant      *state,
+				   gpointer       user_data)
+{
+	fr_window_focus_location (FR_WINDOW (user_data));
 }

@@ -98,7 +98,7 @@ makeDerivation rec {
     meson
     ninja
     pkg-config
-    wrapGAppsHook
+    wrapGAppsHook4
   ] ++ lib.optionals shell [
     niv
   ];
@@ -108,19 +108,18 @@ makeDerivation rec {
     cpio
     file
     glib
-    gnome.adwaita-icon-theme
-    gtk3
+    adwaita-icon-theme
+    nautilus
+    gtk4
     json-glib
     libarchive
-    libhandy
-    libportal-gtk3
+    libadwaita
+    libportal-gtk4
   ];
 
   mesonFlags = [
     "-Dintrospection=enabled"
     "-Dapi_docs=enabled"
-    # TODO: Re-enable once we have Nautilus 43.
-    "-Dnautilus-actions=disabled"
   ];
 
   inherit doCheck;

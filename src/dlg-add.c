@@ -62,9 +62,9 @@ static void dlg_add_folder_save_last_options (DialogData *data);
 
 
 static void
-file_selector_response_cb (GtkDialog *dialog,
-			   int           response,
-			   DialogData   *data)
+file_selector_response_cb (GtkDialog  *dialog,
+			   int         response,
+			   DialogData *data)
 {
 	FrWindow    *window = data->window;
 	GFile       *current_folder;
@@ -74,19 +74,21 @@ file_selector_response_cb (GtkDialog *dialog,
 	const char  *exclude_folders;
 	GList       *files;
 
+	pref_util_save_window_geometry (GTK_WINDOW (data->dialog), "Add");
+
 	if (response == GTK_RESPONSE_NONE)
 		return;
 
 	dlg_add_folder_save_last_options (data);
 
 	if ((response == GTK_RESPONSE_CANCEL) || (response == GTK_RESPONSE_DELETE_EVENT)) {
-		gtk_widget_destroy (data->dialog);
+		gtk_window_destroy (GTK_WINDOW (data->dialog));
 		return;
 	}
 
 	current_folder = fr_file_selector_dialog_get_current_folder (FR_FILE_SELECTOR_DIALOG (data->dialog));
 
-	/* check folder permissions. */
+	/* Check folder permissions. */
 
 	if (! _g_file_check_permissions (current_folder, R_OK)) {
 		GtkWidget *d;
@@ -101,23 +103,23 @@ file_selector_response_cb (GtkDialog *dialog,
 					   _("Could not add the files to the archive"),
 					   _("You don’t have the right permissions to read files from folder “%s”"),
 					   utf8_path);
-		g_signal_connect (GTK_MESSAGE_DIALOG (d), "response", G_CALLBACK (gtk_widget_destroy), NULL);
+		g_signal_connect (GTK_MESSAGE_DIALOG (d), "response", G_CALLBACK (gtk_window_destroy), NULL);
 		gtk_widget_show (d);
 		return;
 	}
 
-	update = gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (GET_WIDGET ("update_checkbutton")));
-	follow_links = gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (GET_WIDGET ("follow_links_checkbutton")));
+	update = gtk_check_button_get_active (GTK_CHECK_BUTTON (GET_WIDGET ("update_checkbutton")));
+	follow_links = gtk_check_button_get_active (GTK_CHECK_BUTTON (GET_WIDGET ("follow_links_checkbutton")));
 
-	include_files = gtk_entry_get_text (GTK_ENTRY (GET_WIDGET ("include_files_entry")));
+	include_files = gtk_editable_get_text (GTK_EDITABLE (GET_WIDGET ("include_files_entry")));
 	if (_g_utf8_all_spaces (include_files))
 		include_files = "*";
 
-	exclude_files = gtk_entry_get_text (GTK_ENTRY (GET_WIDGET ("exclude_files_entry")));
+	exclude_files = gtk_editable_get_text (GTK_EDITABLE (GET_WIDGET ("exclude_files_entry")));
 	if (_g_utf8_all_spaces (exclude_files))
 		exclude_files = NULL;
 
-	exclude_folders = gtk_entry_get_text (GTK_ENTRY (GET_WIDGET ("exclude_folders_entry")));
+	exclude_folders = gtk_editable_get_text (GTK_EDITABLE (GET_WIDGET ("exclude_folders_entry")));
 	if (_g_utf8_all_spaces (exclude_folders))
 		exclude_folders = NULL;
 
@@ -136,7 +138,7 @@ file_selector_response_cb (GtkDialog *dialog,
 	_g_object_list_unref (files);
 	g_object_unref (current_folder);
 
-	gtk_widget_destroy (data->dialog);
+	gtk_window_destroy (GTK_WINDOW (data->dialog));
 
 	return;
 }
@@ -182,7 +184,7 @@ dlg_add (FrWindow *window)
 	data = g_new0 (DialogData, 1);
 	data->settings = g_settings_new (FILE_ROLLER_SCHEMA_ADD);
 	data->window = window;
-	data->dialog = fr_file_selector_dialog_new (C_("Window title", "Add Files"), GTK_WINDOW (data->window));
+	data->dialog = fr_file_selector_dialog_new (FR_FILE_SELECTOR_MODE_FILES, C_("Window title", "Add"), GTK_WINDOW (data->window));
 	gtk_dialog_set_default_response (GTK_DIALOG (data->dialog), GTK_RESPONSE_OK);
 
 	g_object_get (data->dialog, "use-header-bar", &use_header, NULL);
@@ -193,10 +195,8 @@ dlg_add (FrWindow *window)
 	/* options menu button */
 
 	options_button = gtk_menu_button_new ();
-	gtk_button_set_label (GTK_BUTTON (options_button), _("_Options"));
-	gtk_button_set_use_underline (GTK_BUTTON (options_button), TRUE);
-	gtk_menu_button_set_use_popover (GTK_MENU_BUTTON (options_button), TRUE);
-	gtk_widget_show (options_button);
+	gtk_menu_button_set_icon_name (GTK_MENU_BUTTON (options_button), "document-properties-symbolic");
+	gtk_menu_button_set_use_underline (GTK_MENU_BUTTON (options_button), TRUE);
 
 	/* load options */
 
@@ -226,7 +226,7 @@ dlg_add (FrWindow *window)
 
 	if (use_header)
 		gtk_header_bar_pack_end (GTK_HEADER_BAR (gtk_dialog_get_header_bar (GTK_DIALOG (data->dialog))),
-				         options_button);
+					 options_button);
 
 	/* set data */
 
@@ -244,7 +244,7 @@ dlg_add (FrWindow *window)
 			  data);
 
 	gtk_window_set_modal (GTK_WINDOW (data->dialog), TRUE);
-	gtk_widget_show (data->dialog);
+	pref_util_restore_window_geometry (GTK_WINDOW (data->dialog), "Add");
 }
 
 
@@ -253,7 +253,7 @@ dlg_add (FrWindow *window)
 
 static void
 dlg_add_folder_save_last_used_options (DialogData *data,
-			               const char *options_path)
+				       const char *options_path)
 {
 	g_free (data->last_options);
 	data->last_options = g_strdup (_g_path_get_basename (options_path));
@@ -282,22 +282,22 @@ sync_widgets_with_options (DialogData *data,
 
 	if ((include_files == NULL) || (include_files[0] == '\0'))
 		include_files = "*";
-	gtk_entry_set_text (GTK_ENTRY (GET_WIDGET ("include_files_entry")), include_files);
+	gtk_editable_set_text (GTK_EDITABLE (GET_WIDGET ("include_files_entry")), include_files);
 
 	if (exclude_files != NULL)
-		gtk_entry_set_text (GTK_ENTRY (GET_WIDGET ("exclude_files_entry")), exclude_files);
+		gtk_editable_set_text (GTK_EDITABLE (GET_WIDGET ("exclude_files_entry")), exclude_files);
 	if (exclude_folders != NULL)
-		gtk_entry_set_text (GTK_ENTRY (GET_WIDGET ("exclude_folders_entry")), exclude_folders);
-	gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (GET_WIDGET ("update_checkbutton")), update);
+		gtk_editable_set_text (GTK_EDITABLE (GET_WIDGET ("exclude_folders_entry")), exclude_folders);
+	gtk_check_button_set_active (GTK_CHECK_BUTTON (GET_WIDGET ("update_checkbutton")), update);
 
 	if ((data->window->archive != NULL) && data->window->archive->propAddCanStoreLinks) {
 		gtk_widget_set_sensitive (GET_WIDGET ("follow_links_checkbutton"), TRUE);
-		gtk_toggle_button_set_inconsistent (GTK_TOGGLE_BUTTON (GET_WIDGET ("follow_links_checkbutton")), FALSE);
-		gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (GET_WIDGET ("follow_links_checkbutton")), ! no_follow_symlinks);
+		gtk_check_button_set_inconsistent (GTK_CHECK_BUTTON (GET_WIDGET ("follow_links_checkbutton")), FALSE);
+		gtk_check_button_set_active (GTK_CHECK_BUTTON (GET_WIDGET ("follow_links_checkbutton")), ! no_follow_symlinks);
 	}
 	else {
 		gtk_widget_set_sensitive (GET_WIDGET ("follow_links_checkbutton"), FALSE);
-		gtk_toggle_button_set_inconsistent (GTK_TOGGLE_BUTTON (GET_WIDGET ("follow_links_checkbutton")), TRUE);
+		gtk_check_button_set_inconsistent (GTK_CHECK_BUTTON (GET_WIDGET ("follow_links_checkbutton")), TRUE);
 	}
 }
 
@@ -377,11 +377,11 @@ dlg_add_folder_load_options (DialogData *data,
 	sync_widgets_with_options (data,
 				   folder,
 				   files,
-			   	   include_files,
-			   	   exclude_files,
-			   	   exclude_folders,
-			   	   update,
-			   	   no_symlinks);
+				   include_files,
+				   exclude_files,
+				   exclude_folders,
+				   update,
+				   no_symlinks);
 
 	dlg_add_folder_save_last_used_options (data, file_path);
 
@@ -432,12 +432,12 @@ dlg_add_folder_load_last_options (DialogData *data)
 
 	sync_widgets_with_options (data,
 				   folder,
-			   	   files,
-			   	   include_files,
-			   	   exclude_files,
-			   	   exclude_folders,
-			   	   update,
-			   	   no_follow_symlinks);
+				   files,
+				   include_files,
+				   exclude_files,
+				   exclude_folders,
+				   update,
+				   no_follow_symlinks);
 
 	_g_object_unref (folder);
 	g_strfreev (uris);
@@ -474,18 +474,18 @@ get_options_from_widgets (DialogData   *data,
 	*file_uris = uris;
 	_g_object_list_unref (files);
 
-	*update = gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (GET_WIDGET ("update_checkbutton")));
-	*no_symlinks = ! gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (GET_WIDGET ("follow_links_checkbutton")));
+	*update = gtk_check_button_get_active (GTK_CHECK_BUTTON (GET_WIDGET ("update_checkbutton")));
+	*no_symlinks = ! gtk_check_button_get_active (GTK_CHECK_BUTTON (GET_WIDGET ("follow_links_checkbutton")));
 
-	*include_files = gtk_entry_get_text (GTK_ENTRY (GET_WIDGET ("include_files_entry")));
+	*include_files = gtk_editable_get_text (GTK_EDITABLE (GET_WIDGET ("include_files_entry")));
 	if (_g_utf8_all_spaces (*include_files))
 		*include_files = "";
 
-	*exclude_files = gtk_entry_get_text (GTK_ENTRY (GET_WIDGET ("exclude_files_entry")));
+	*exclude_files = gtk_editable_get_text (GTK_EDITABLE (GET_WIDGET ("exclude_files_entry")));
 	if (_g_utf8_all_spaces (*exclude_files))
 		*exclude_files = "";
 
-	*exclude_folders = gtk_entry_get_text (GTK_ENTRY (GET_WIDGET ("exclude_folders_entry")));
+	*exclude_folders = gtk_editable_get_text (GTK_EDITABLE (GET_WIDGET ("exclude_folders_entry")));
 	if (_g_utf8_all_spaces (*exclude_folders))
 		*exclude_folders = "";
 }
@@ -622,7 +622,7 @@ aod_apply_cb (GtkButton *button,
 	dlg_add_folder_load_options (data, options_name);
 	g_free (options_name);
 
-	gtk_widget_destroy (aod_data->dialog);
+	gtk_window_destroy (GTK_WINDOW (aod_data->dialog));
 }
 
 
@@ -730,42 +730,51 @@ load_options_activate_cb (GSimpleAction *action,
 			  GVariant *parameter,
 			  gpointer user_data)
 {
+	DialogData            *data = user_data;
 	LoadOptionsDialogData *aod_data;
 	GtkWidget             *ok_button;
 	GtkWidget             *cancel_button;
 	GtkWidget             *remove_button;
 	GtkCellRenderer       *renderer;
 	GtkTreeViewColumn     *column;
-	DialogData *data = user_data;
 
 	aod_data = g_new0 (LoadOptionsDialogData, 1);
-
 	aod_data->data = data;
 	aod_data->builder = gtk_builder_new_from_resource (FILE_ROLLER_RESOURCE_UI_PATH "add-options.ui");
 
 	/* Get the widgets. */
 
 	aod_data->dialog = g_object_new (GTK_TYPE_DIALOG,
-					 "title", C_("Window title", "Load Options"),
+					 "title", C_("Window title", "Options"),
 					 "modal", TRUE,
 					 "use-header-bar", _gtk_settings_get_dialogs_use_header (),
 					 NULL);
-	gtk_container_add (GTK_CONTAINER (gtk_dialog_get_content_area (GTK_DIALOG (aod_data->dialog))),
-			   _gtk_builder_get_widget (aod_data->builder, "add_options_dialog"));
+	_gtk_box_pack_end (GTK_BOX (gtk_dialog_get_content_area (GTK_DIALOG (aod_data->dialog))),
+			   _gtk_builder_get_widget (aod_data->builder, "add_options_dialog"),
+			   TRUE,
+			   TRUE);
 
 	gtk_dialog_add_buttons (GTK_DIALOG (aod_data->dialog),
 				_GTK_LABEL_CANCEL, GTK_RESPONSE_CANCEL,
 				_("_Apply"), GTK_RESPONSE_OK,
-				_("_Delete"), RESPONSE_DELETE_OPTIONS,
 				NULL);
+
+	gboolean use_header;
+	g_object_get (data->dialog, "use-header-bar", &use_header, NULL);
+
+	remove_button = gtk_button_new_from_icon_name ("user-trash-symbolic");
+	if (! use_header)
+		gtk_dialog_add_action_widget (GTK_DIALOG (aod_data->dialog), remove_button, RESPONSE_DELETE_OPTIONS);
+	else
+		gtk_header_bar_pack_end (GTK_HEADER_BAR (gtk_dialog_get_header_bar (GTK_DIALOG (aod_data->dialog))),
+					 remove_button);
+	gtk_style_context_add_class (gtk_widget_get_style_context (remove_button), "destructive-action");
 
 	aod_data->aod_treeview = _gtk_builder_get_widget (aod_data->builder, "aod_treeview");
 
 	ok_button = gtk_dialog_get_widget_for_response (GTK_DIALOG (aod_data->dialog), GTK_RESPONSE_OK);
 	gtk_style_context_add_class (gtk_widget_get_style_context (ok_button), "suggested-action");
 	cancel_button = gtk_dialog_get_widget_for_response (GTK_DIALOG (aod_data->dialog), GTK_RESPONSE_CANCEL);
-	remove_button = gtk_dialog_get_widget_for_response (GTK_DIALOG (aod_data->dialog), RESPONSE_DELETE_OPTIONS);
-	gtk_style_context_add_class (gtk_widget_get_style_context (remove_button), "destructive-action");
 
 	/* Set the signals handlers. */
 
@@ -779,7 +788,7 @@ load_options_activate_cb (GSimpleAction *action,
 			  aod_data);
 	g_signal_connect_swapped (GTK_BUTTON (cancel_button),
 				  "clicked",
-				  G_CALLBACK (gtk_widget_destroy),
+				  G_CALLBACK (gtk_window_destroy),
 				  aod_data->dialog);
 	g_signal_connect (GTK_BUTTON (ok_button),
 			  "clicked",
@@ -821,7 +830,42 @@ load_options_activate_cb (GSimpleAction *action,
 				      GTK_WINDOW (data->dialog));
 	gtk_window_set_modal (GTK_WINDOW (aod_data->dialog), TRUE);
 	_gtk_dialog_add_to_window_group (GTK_DIALOG (aod_data->dialog));
-	gtk_widget_show (aod_data->dialog);
+	gtk_window_set_default_size (GTK_WINDOW (aod_data->dialog), 600, 200);
+	gtk_window_present (GTK_WINDOW (aod_data->dialog));
+}
+
+
+static void
+options_name_dialog_response_cb (GtkDialog *dialog,
+				 int        response_id,
+				 gpointer   user_data)
+{
+	DialogData *data = user_data;
+	char       *opt_filename;
+	GFile      *options_dir;
+	GFile      *options_file;
+
+	if (response_id != GTK_RESPONSE_YES) {
+		gtk_window_destroy (GTK_WINDOW (dialog));
+		return;
+	}
+
+	opt_filename = _gth_request_dialog_get_text (dialog);
+	gtk_window_destroy (GTK_WINDOW (dialog));
+
+	if (opt_filename == NULL)
+		return;
+
+	options_dir = _g_file_new_user_config_subdir (ADD_FOLDER_OPTIONS_DIR, TRUE);
+	_g_file_make_directory_tree (options_dir, 0700, NULL);
+
+	options_file = g_file_get_child_for_display_name (options_dir, opt_filename, NULL);
+	dlg_add_folder_save_current_options (data, options_file);
+	dlg_add_folder_save_last_used_options (data, opt_filename);
+
+	g_object_unref (options_file);
+	g_object_unref (options_dir);
+	g_free (opt_filename);
 }
 
 
@@ -830,30 +874,20 @@ save_options_activate_cb (GSimpleAction *action,
 			  GVariant *parameter,
 			  gpointer user_data)
 {
-	GFile *options_dir;
-	GFile *options_file;
-	char  *opt_filename;
 	DialogData *data = user_data;
+	GtkWidget  *dialog;
 
-	options_dir = _g_file_new_user_config_subdir (ADD_FOLDER_OPTIONS_DIR, TRUE);
-	_g_file_make_directory_tree (options_dir, 0700, NULL);
-
-	opt_filename = _gtk_request_dialog_run (GTK_WINDOW (data->dialog),
-						GTK_DIALOG_MODAL,
-						C_("Window title", "Save Options"),
-						_("_Options Name:"),
-						(data->last_options != NULL) ? data->last_options : "",
-						1024,
-						_GTK_LABEL_CANCEL,
-						_GTK_LABEL_SAVE);
-	if (opt_filename == NULL)
-		return;
-
-	options_file = g_file_get_child_for_display_name (options_dir, opt_filename, NULL);
-	dlg_add_folder_save_current_options (data, options_file);
-	dlg_add_folder_save_last_used_options (data, opt_filename);
-
-	g_free (opt_filename);
-	g_object_unref (options_file);
-	g_object_unref (options_dir);
+	dialog = _gtk_request_dialog_new (GTK_WINDOW (data->dialog),
+					  GTK_DIALOG_MODAL,
+					  C_("Window title", "Save Options"),
+					  _("_Options Name:"),
+					  (data->last_options != NULL) ? data->last_options : "",
+					  1024,
+					  _GTK_LABEL_CANCEL,
+					  _GTK_LABEL_SAVE);
+	g_signal_connect (dialog,
+			  "response",
+			  G_CALLBACK (options_name_dialog_response_cb),
+			  data);
+	gtk_window_present (GTK_WINDOW (dialog));
 }

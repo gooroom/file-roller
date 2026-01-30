@@ -52,7 +52,8 @@ void                _g_object_unref                (gpointer             object)
 void                _g_clear_object                (gpointer             p);
 GList *             _g_object_list_ref             (GList               *list);
 void                _g_object_list_unref           (GList               *list);
-
+void                _g_object_unref_on_weak_notify (gpointer             data,
+						    GObject             *where_the_object_was);
 /* enum */
 
 GEnumValue *        _g_enum_type_get_value         (GType                enum_type,
@@ -146,6 +147,9 @@ gboolean            _g_mime_type_matches           (const char          *type,
 						    const char          *pattern);
 const char *        _g_mime_type_get_from_content  (char                *buffer,
 		  	  	  	  	    gsize                buffer_size);
+gboolean            _g_basename_is_valid           (const char          *new_name,
+						    const char          *old_name,
+						    char               **reason);
 
 /* GFile */
 
