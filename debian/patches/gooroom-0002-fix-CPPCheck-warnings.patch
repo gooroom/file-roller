@@ -1,0 +1,26 @@
+diff --git a/src/dlg-ask-password.c b/src/dlg-ask-password.c
+index a67066f..09cdd3f 100644
+--- a/src/dlg-ask-password.c
++++ b/src/dlg-ask-password.c
+@@ -97,7 +97,7 @@ dlg_ask_password__common (FrWindow       *window,
+ 			  FrPasswordType  pwd_type)
+ {
+ 	DialogData *data;
+-	GFile      *file;
++	GFile      *file = NULL;
+ 	const char *old_password;
+ 	char       *filename;
+ 	char       *message;
+diff --git a/src/fr-archive-libarchive.c b/src/fr-archive-libarchive.c
+index 5ca6505..2e2e2df 100644
+--- a/src/fr-archive-libarchive.c
++++ b/src/fr-archive-libarchive.c
+@@ -1630,7 +1630,7 @@ save_archive_thread (GSimpleAsyncResult *result,
+ 	save_data = g_simple_async_result_get_op_res_gpointer (result);
+ 	load_data = LOAD_DATA (save_data);
+ 
+-	save_data->b = b = archive_write_new ();
++	b = save_data->b = archive_write_new ();
+ 	_archive_write_set_format_from_context (b, save_data);
+ 	archive_write_open (b, save_data, save_data_open, save_data_write, save_data_close);
+ 	archive_write_set_bytes_in_last_block (b, 1);

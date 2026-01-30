@@ -1,0 +1,42 @@
+diff --git a/src/fr-command-7z.c b/src/fr-command-7z.c
+index 6d20cf7..e7bd735 100644
+--- a/src/fr-command-7z.c
++++ b/src/fr-command-7z.c
+@@ -263,7 +263,7 @@ parse_progress_line (FrArchive  *archive,
+ 			char  filename[4196];
+ 			char *msg;
+ 
+-			strcpy (filename, line + prefix_len);
++			g_strlcpy (filename, line + prefix_len, sizeof (filename));
+ 			msg = g_strdup_printf (message_format, filename, NULL);
+ 			fr_archive_message (archive, msg);
+ 
+diff --git a/src/fr-command-rar.c b/src/fr-command-rar.c
+index 9f98aab..f805c5e 100644
+--- a/src/fr-command-rar.c
++++ b/src/fr-command-rar.c
+@@ -437,7 +437,7 @@ parse_progress_line (FrCommand  *comm,
+ 			int   len;
+ 			char *msg;
+ 
+-			strcpy (filename, line + prefix_len);
++			g_strlcpy (filename, line + prefix_len, sizeof (filename));
+ 
+ 			/* when a new volume is created a sequence of backspaces is
+ 			 * issued, remove the backspaces from the filename */
+diff --git a/src/glib-utils.c b/src/glib-utils.c
+index a9bc3b1..1cf9717 100644
+--- a/src/glib-utils.c
++++ b/src/glib-utils.c
+@@ -1091,8 +1091,9 @@ _g_filename_get_random (int         random_part_len,
+ 	g_rand_free (rand);
+ 
+ 	if (suffix != NULL) {
+-		strcpy (c, ".");
+-		strcpy (c + 1, suffix);
++		gsize size = suffix_len + random_part_len + 1;
++		g_strlcpy (c, ".", size);
++		g_strlcpy (c + 1, suffix, size);
+ 	}
+ 
+ 	return result;
