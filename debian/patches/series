@@ -1,1 +1,3 @@
 01_package_names.patch
+gooroom-0001-CWE-120.patch
+gooroom-0002-fix-CPPCheck-warnings.patch

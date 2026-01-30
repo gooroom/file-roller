@@ -1,0 +1,5 @@
+# Gooroom local package
+file-roller source: no-nmu-in-changelog
+file-roller source: source-nmu-has-incorrect-version-number
+file-roller source: latest-debian-changelog-entry-without-new-date
+file-roller source: unknown-field Original-Maintainer

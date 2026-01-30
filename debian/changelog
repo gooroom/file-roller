@@ -1,3 +1,12 @@
+file-roller (44.6-3+grm5~alpha1) gooroom-5.0-unstable; urgency=medium
+
+  [ Gooroom ]
+  * local package: Rebased on gooroom-5.0
+  * Add gooroom-0001-CWE-120.patch: Fix buffer overflow vulnerability
+  * Add gooroom-0002-fix-CPPCheck-warnings.patch
+
+ -- jongkyung.woo <jkwoo@gooroom.kr>  Thu, 30 Jan 2026 19:10:00 +0900
+
 file-roller (44.6-3) unstable; urgency=medium
 
   * Restore accidentally removed Standards-Version
